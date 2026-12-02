@@ -3,11 +3,13 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#081f27">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='14' fill='%230d2b34'/%3E%3Ccircle cx='46' cy='18' r='7' fill='%23e9f2ec'/%3E%3Cpath d='M0 44 L16 30 L28 40 L42 28 L64 42 L64 64 L0 64 Z' fill='%231c5f6d'/%3E%3Cpath d='M0 52 L20 40 L36 50 L52 42 L64 50 L64 64 L0 64 Z' fill='%230a2a33'/%3E%3C/svg%3E">
 <title>街歩き撮る ― 街を歩いて撮り、AI審査員が裁く</title>
 <style>
   :root{
-    --bg:#0d2b34; --panel:#123a43; --panel2:#1a4a54; --line:#2e6a72;
-    --ink:#eef6f1; --sub:#a9c8bf; --acc:#c8402a; --gold:#c9a86a; --teal:#57b8ad;
+    --bg:#0d2b34; --panel:rgba(17,53,62,.86); --panel2:#1a4a54; --line:#2e6a72;
+    --ink:#eef6f1; --sub:#a9c8bf; --acc:#c8402a; --gold:#d0b578; --teal:#57b8ad;
     --good:#7fc98a; --bad:#e0684f;
   }
   *{box-sizing:border-box; -webkit-tap-highlight-color:transparent;}
@@ -16,20 +18,29 @@
   .sans{font-family:"Hiragino Sans","Yu Gothic",sans-serif;}
   #app{max-width:560px; margin:0 auto; padding:18px 16px 48px; position:relative; z-index:1;}
   .scr{display:none;} .scr.on{display:block;}
-  h1.title{font-size:44px; letter-spacing:.14em; text-align:center; margin:26px 0 4px; font-weight:600;}
-  .subtitle{text-align:center; color:var(--sub); font-size:13px; letter-spacing:.18em; margin-bottom:8px;}
-  .rulebox{background:var(--panel); border:1px solid var(--line); border-radius:12px;
-    padding:14px 16px; font-size:13.5px; line-height:1.9; color:#d5e6de; margin:16px 0;}
+  h1.title{font-size:47px; letter-spacing:.15em; text-align:center; margin:38px 0 6px; font-weight:600;}
+  .subtitle{text-align:center; color:#c3dacf; font-size:13.5px; letter-spacing:.22em; margin-bottom:10px;}
+  .orn{display:flex; align-items:center; gap:12px; margin:14px auto 2px; max-width:300px;}
+  .orn::before,.orn::after{content:""; flex:1; height:1px; background:linear-gradient(90deg, transparent, rgba(208,181,120,.6));}
+  .orn::after{background:linear-gradient(90deg, rgba(208,181,120,.6), transparent);}
+  .orn i{width:7px; height:7px; background:var(--gold); transform:rotate(45deg); display:block;}
+  .rulebox{background:var(--panel); border:1px solid var(--line); border-radius:14px;
+    padding:18px 19px 8px; font-size:13.5px; line-height:1.95; color:#d5e6de; margin:18px 0;
+    backdrop-filter:blur(7px); -webkit-backdrop-filter:blur(7px); box-shadow:0 14px 34px rgba(2,12,16,.35);}
+  .rb-h{font-size:11.5px; letter-spacing:.3em; color:var(--gold); margin:14px 0 4px; display:flex; align-items:center; gap:10px;}
+  .rb-h:first-child{margin-top:0;}
+  .rb-h::after{content:""; flex:1; height:1px; background:linear-gradient(90deg, rgba(208,181,120,.55), transparent);}
+  .rulebox p{margin:0 0 12px;}
   .rulebox b{color:var(--gold);}
   label.flabel{display:block; font-size:12px; color:var(--sub); letter-spacing:.12em; margin:14px 0 6px;}
-  input[type=text]{width:100%; background:var(--panel2); border:1px solid var(--line); color:var(--ink);
-    border-radius:10px; padding:13px 14px; font-size:17px; font-family:inherit;}
+  input[type=text]{width:100%; background:rgba(10,36,44,.8); border:1px solid var(--line); color:var(--ink);
+    border-radius:10px; padding:13px 14px; font-size:17px; font-family:inherit; box-shadow:inset 0 2px 8px rgba(0,0,0,.35);}
   input.code{font-size:26px; text-align:center; letter-spacing:.5em; text-transform:uppercase;}
   button{display:block; width:100%; border:none; border-radius:12px; padding:15px;
     font-size:17px; font-family:inherit; cursor:pointer; margin-top:12px; letter-spacing:.08em;}
-  button.primary{background:var(--acc); color:#fff;}
-  button.ghost{background:var(--panel2); color:var(--ink); border:1px solid var(--line);}
-  button.gold{background:var(--gold); color:#191408;}
+  button.primary{background:linear-gradient(180deg, #d84c30, #b93a22); color:#fff; box-shadow:0 10px 24px rgba(160,50,25,.35), inset 0 1px 0 rgba(255,255,255,.25);}
+  button.ghost{background:rgba(26,74,84,.72); color:var(--ink); border:1px solid var(--line); backdrop-filter:blur(6px); -webkit-backdrop-filter:blur(6px);}
+  button.gold{background:linear-gradient(180deg, #dec084, #c3a35f); color:#191408; box-shadow:0 10px 24px rgba(160,130,60,.28), inset 0 1px 0 rgba(255,255,255,.4);}
   button:disabled{opacity:.38; cursor:default;}
   .row2{display:flex; gap:10px;} .row2>*{flex:1;}
   .center{text-align:center;} .muted{color:var(--sub); font-size:13px;}
@@ -58,7 +69,8 @@
   .ph .sc .ttl{font-size:11.5px; color:#e8e4f2;}
   .addph{display:flex; align-items:center; justify-content:center; border:1.5px dashed var(--line);
     border-radius:12px; aspect-ratio:4/3; color:var(--sub); font-size:15px; cursor:pointer; background:transparent;}
-  .card{background:var(--panel); border:1px solid var(--line); border-radius:14px; padding:14px 15px; margin-top:14px;}
+  .card{background:var(--panel); border:1px solid var(--line); border-radius:14px; padding:14px 15px; margin-top:14px;
+    backdrop-filter:blur(7px); -webkit-backdrop-filter:blur(7px); box-shadow:0 14px 34px rgba(2,12,16,.35);}
   .card h3{margin:0 0 8px; font-size:16px; letter-spacing:.06em;}
   .cmt{font-size:13.5px; line-height:1.85; color:#d5e6de;}
   .cats{margin-top:9px;}
@@ -97,10 +109,10 @@
   .vsbar .half.r .vl{text-align:right;}
   /* ===== 演出（豪華版） ===== */
   body{background:
-    radial-gradient(60% 34% at 82% 4%, rgba(233,244,238,.20) 0%, transparent 60%),
+    radial-gradient(60% 34% at 82% 4%, rgba(233,244,238,.22) 0%, transparent 60%),
     radial-gradient(120% 60% at 50% -10%, #1d707c 0%, transparent 55%),
     radial-gradient(90% 50% at 85% 110%, #0a222a 0%, transparent 55%),
-    linear-gradient(180deg, #081f27 0%, #0d2b34 34%, #11424d 68%, #17616d 100%);}
+    linear-gradient(180deg, #06161d 0%, #0a2530 30%, #0f3d49 62%, #17616d 100%);}
   body::after{content:""; position:fixed; inset:0; pointer-events:none; z-index:50; opacity:.5;
     background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='140' height='140'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.9' numOctaves='2'/%3E%3CfeColorMatrix values='0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0.05 0'/%3E%3C/filter%3E%3Crect width='140' height='140' filter='url(%23n)'/%3E%3C/svg%3E");}
   #fx{position:fixed; inset:0; width:100%; height:100%; pointer-events:none; z-index:55;}
@@ -195,6 +207,39 @@
   .addph:active{transform:scale(.992);}
   @media (prefers-reduced-motion: reduce){ .scr{transition:none;} #veil{display:none;} }
 
+  /* ===== 開き方 ― 序章 ===== */
+  #intro{position:fixed; inset:0; z-index:80; background:linear-gradient(180deg, #050f14 0%, #081f27 55%, #0d2f3a 100%);
+    display:flex; align-items:center; justify-content:center; overflow:hidden; cursor:pointer;
+    transition:opacity .9s ease, visibility .9s;}
+  #intro.done{opacity:0; visibility:hidden; pointer-events:none;}
+  .intro-moon{position:absolute; top:11vh; right:13vw; width:86px; height:86px; border-radius:50%;
+    background:radial-gradient(circle at 42% 40%, #fbfefb 0%, #e6f0e9 55%, #cfded4 100%);
+    box-shadow:0 0 70px 22px rgba(230,242,235,.28), 0 0 160px 70px rgba(230,242,235,.10);
+    opacity:0; animation:imoon 2.2s ease .15s both;}
+  @keyframes imoon{from{opacity:0; transform:translateY(14px) scale(.92);} to{opacity:.95; transform:none;}}
+  .intro-mts{position:absolute; left:0; right:0; bottom:0; height:46vh; opacity:0; transform:translateY(36px);
+    animation:imts 1.8s cubic-bezier(.22,.8,.3,1) .3s both;}
+  .intro-mts svg{width:100%; height:100%; display:block;}
+  @keyframes imts{to{opacity:1; transform:none;}}
+  .intro-core{position:relative; text-align:center; padding:0 20px;}
+  .intro-title{font-size:52px; font-weight:600; color:#eef6f1; letter-spacing:.3em; text-indent:.3em;
+    animation:itight 2.4s cubic-bezier(.22,.8,.3,1) both;}
+  .intro-title span{display:inline-block; opacity:0; transform:translateY(18px); filter:blur(7px);
+    animation:iletter 1.1s cubic-bezier(.22,.8,.3,1) both;}
+  .intro-title span:nth-child(1){animation-delay:.45s} .intro-title span:nth-child(2){animation-delay:.62s}
+  .intro-title span:nth-child(3){animation-delay:.79s} .intro-title span:nth-child(4){animation-delay:.96s}
+  .intro-title span:nth-child(5){animation-delay:1.13s}
+  @keyframes iletter{to{opacity:1; transform:none; filter:blur(0);}}
+  @keyframes itight{from{letter-spacing:.34em;} to{letter-spacing:.16em;}}
+  .intro-rule{width:120px; height:1px; margin:20px auto 16px; background:linear-gradient(90deg, transparent, var(--gold), transparent);
+    transform:scaleX(0); animation:irule 1.1s ease 1.55s both;}
+  @keyframes irule{to{transform:scaleX(1);}}
+  .intro-sub{font-size:13.5px; letter-spacing:.26em; text-indent:.26em; color:#b9d2c7; opacity:0; animation:ifade 1.2s ease 1.85s both;}
+  @keyframes ifade{to{opacity:1;}}
+  .intro-skip{position:absolute; bottom:4.5vh; left:0; right:0; text-align:center; font-size:11.5px; letter-spacing:.3em; text-indent:.3em; color:rgba(200,220,210,.45); opacity:0; animation:ifade 1.2s ease 2.3s both;}
+  body.intro-on #scr-home > *{animation-play-state:paused;}
+  @media (prefers-reduced-motion: reduce){ #intro{display:none;} }
+
   .rankrow{display:flex; align-items:center; gap:12px; background:var(--panel); border:1px solid var(--line); border-radius:14px; padding:12px 14px; margin-top:10px;}
   .rankrow .rk{font-size:18px; font-weight:700; color:var(--sub); min-width:36px; text-align:center;}
   .rankrow .rn{flex:1; font-size:15px; letter-spacing:.05em; min-width:0;}
@@ -211,28 +256,38 @@
   #vote-list.locked{pointer-events:none; opacity:.75;}
 </style>
 </head>
-<body>
+<body class="intro-on">
 <canvas id="fx"></canvas>
 <div class="moon"></div><div class="side-poem">山は青く　水は静かに</div>
 <div class="mountains"><svg viewBox="0 0 1440 460" preserveAspectRatio="none" aria-hidden="true"><path d="M0,150 L180,96 L340,138 L520,84 L700,128 L880,78 L1060,120 L1240,88 L1440,132 L1440,460 L0,460 Z" fill="#2a7d8c" opacity="0.5"/><rect x="0" y="150" width="1440" height="34" fill="#e8f2ec" opacity="0.10"/><path d="M0,225 L200,168 L390,210 L580,158 L770,205 L960,162 L1150,208 L1330,172 L1440,200 L1440,460 L0,460 Z" fill="#1c5f6d" opacity="0.72"/><rect x="0" y="228" width="1440" height="28" fill="#e8f2ec" opacity="0.08"/><path d="M0,305 L170,252 L360,296 L560,244 L760,292 L950,248 L1140,294 L1310,256 L1440,286 L1440,460 L0,460 Z" fill="#123f49"/><path d="M0,385 L220,338 L430,378 L660,332 L880,376 L1100,336 L1290,372 L1440,348 L1440,460 L0,460 Z" fill="#0a2a33"/></svg></div>
 <div id="veil"></div>
+<div id="intro" role="button" aria-label="街歩き撮るをはじめる">
+  <div class="intro-moon"></div>
+  <div class="intro-mts"><svg viewBox="0 0 1440 460" preserveAspectRatio="none" aria-hidden="true"><path d="M0,150 L180,96 L340,138 L520,84 L700,128 L880,78 L1060,120 L1240,88 L1440,132 L1440,460 L0,460 Z" fill="#2a7d8c" opacity="0.5"/><rect x="0" y="150" width="1440" height="34" fill="#e8f2ec" opacity="0.10"/><path d="M0,225 L200,168 L390,210 L580,158 L770,205 L960,162 L1150,208 L1330,172 L1440,200 L1440,460 L0,460 Z" fill="#1c5f6d" opacity="0.72"/><rect x="0" y="228" width="1440" height="28" fill="#e8f2ec" opacity="0.08"/><path d="M0,305 L170,252 L360,296 L560,244 L760,292 L950,248 L1140,294 L1310,256 L1440,286 L1440,460 L0,460 Z" fill="#123f49"/><path d="M0,385 L220,338 L430,378 L660,332 L880,376 L1100,336 L1290,372 L1440,348 L1440,460 L0,460 Z" fill="#0a2a33"/></svg></div>
+  <div class="intro-core">
+    <div class="intro-title"><span>街</span><span>歩</span><span>き</span><span>撮</span><span>る</span></div>
+    <div class="intro-rule"></div>
+    <div class="intro-sub">街を歩いて撮る。裁くのは、AI審査員</div>
+  </div>
+  <div class="intro-skip">触れると、始まります</div>
+</div>
 <div id="app">
 
   <!-- HOME -->
   <section id="scr-home" class="scr on">
     <h1 class="title">街歩き撮る</h1>
-    <div class="subtitle">街を歩いて撮る。AI審査員が裁く</div>
+    <div class="subtitle">街を歩いて撮る。裁くのは、AI審査員</div>
+    <div class="orn"><i></i></div>
     <div class="rulebox">
-      それぞれ<b>街へ出て</b>、景色を撮る。制限時間内に決められた枚数を提出すると、
-      <b>AI審査員</b>が一枚ずつ採点する。勝敗は、写真の<b>平均点</b>で決まる。<br>
-      審査員は画質だけを見ない。<b>何が写っているか</b>（人・猫・駅・川…）と、
-      その写真が<b>アートの文脈</b>（決定的瞬間・映画的・侘び寂び…）のどこに立つかまで読む。
-      評価軸は8つ ― 色彩・光影・構図・解像・被写体・<b>建築美</b>・<b>自然</b>・文脈。なかでも<b>文脈が最も重い</b>（100点中30点）。その写真が街の中で何を意味するか ― そこが勝負を決める。<br>
-      提出のあとは、<b>「いい！」投票</b>。AIには測れない良さへ、一人一票。その一票は<b>13点</b>になる。<br>
-      審査員は、建築と都市を読む哲学者でもある。都市の層、路地の奥行き、内と外のあわい、余白 ― 街を思想として読む目が、文脈を決める。<br>
-      審査員は、写真の中のものを<b>一つ一つ名指し</b>で捉える。左に何が、右に何があるかまで読む。言い当てられないものは、まだ捉えたことにならない。<br>
-      そして約束が一つ。<b>人物は撮らない</b>。主題は、あくまで街そのものだ。<br>
-      部屋には最大<b>13人</b>まで入れる。いい景色は、歩いた先にしかない。
+      <div class="rb-h">勝負のしかた</div>
+      <p>それぞれ<b>街へ出て</b>、景色を撮る。制限時間内に<b>五枚</b>を提出すると、<b>AI審査員</b>が一枚ずつ採点する。勝敗は、五枚の<b>平均点</b>で決まる。部屋には最大<b>13人</b>まで入れる。</p>
+      <div class="rb-h">審査のしかた</div>
+      <p>審査員は画質だけを見ない。写真の中のものを<b>一つ一つ名指し</b>で捉え ― 左に何が、右に何があるかまで読み ― その写真が<b>街の中で何を意味するか</b>を裁く。言い当てられないものは、まだ捉えたことにならない。</p>
+      <p>評価軸は8つ ― 色彩・光影・構図・解像・被写体・<b>建築美</b>・<b>自然</b>・文脈。なかでも<b>文脈が最も重い</b>（100点中30点）。都市の層、路地の奥行き、内と外のあわい、余白 ― 建築と都市を読む<b>哲学者</b>の目が、文脈を決める。</p>
+      <div class="rb-h">最後の一票</div>
+      <p>提出のあとは<b>「いい！」投票</b>。AIには測れない良さへ、一人一票。その一票は<b>13点</b>になる。</p>
+      <div class="rb-h">約束</div>
+      <p><b>人物は撮らない</b>。主題は、あくまで街そのもの。いい景色は、歩いた先にしかない。</p>
     </div>
     <label class="flabel">あなたの名前</label>
     <input type="text" id="inp-name" maxlength="12" placeholder="名前">
@@ -243,7 +298,7 @@
     <button class="ghost" id="btn-solo">審査だけ試す（ひとり）</button>
     <button class="ghost" id="btn-demo">デモを見る（遊び方）</button>
     <p class="muted center" id="eng-stat">文脈エンジン（AI）読み込み中…</p>
-    <p class="muted center" style="margin-top:6px;">部屋を作った人がコードを伝え、みんなが入力すると対戦できます。</p>
+    <p class="muted center" style="margin-top:6px;">遊び方は簡単。部屋を作った人がコードを伝え、みんながそれを入力するだけ。</p>
   </section>
 
   <!-- LOBBY -->
@@ -1819,6 +1874,22 @@ $('btn-demo-join').onclick = function(){ demoRun++; show('scr-home'); $('btn-joi
       applyScene();
     });
   }, {passive: true});
+})();
+
+/* ===== 開き方 ― 序章の制御 ===== */
+(function(){
+  var intro = document.getElementById('intro');
+  if (!intro) return;
+  var done = false;
+  function finish(){
+    if (done) return; done = true;
+    intro.classList.add('done');
+    document.body.classList.remove('intro-on');
+    setTimeout(function(){ if (intro.parentNode) intro.parentNode.removeChild(intro); }, 1000);
+  }
+  if (window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches){ finish(); return; }
+  intro.addEventListener('click', finish);
+  setTimeout(finish, 3050);
 })();
 
 window.__ks = { S: S, judgeDataURL: judgeDataURL, analyzePixels: analyzePixels, makeVerdict: makeVerdict, clipSemantics: clipSemantics, proxySemantics: proxySemantics, splitCombined: splitCombined, buildInventory: buildInventory, addPhoto: function(p){ S.myPhotos.push(p); } };
