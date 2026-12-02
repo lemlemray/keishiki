@@ -20,6 +20,11 @@
   .scr{display:none;} .scr.on{display:block;}
   h1.title{font-size:47px; letter-spacing:.15em; text-align:center; margin:38px 0 6px; font-weight:600;}
   .subtitle{text-align:center; color:#cfe2d8; font-size:13.5px; letter-spacing:.22em; margin-bottom:10px; text-shadow:0 1px 8px rgba(2,10,14,.8);}
+  .title-zone{position:relative; z-index:2;}
+  .title-zone::before{content:""; position:absolute; inset:-30px -34px -18px; z-index:-1; border-radius:50%;
+    background:radial-gradient(58% 88% at 50% 46%, rgba(3,13,18,.72) 0%, rgba(3,13,18,.45) 52%, rgba(3,13,18,0) 76%);}
+  .intro-core::before{content:""; position:absolute; inset:-46px -60px; z-index:-1; border-radius:50%;
+    background:radial-gradient(58% 88% at 50% 46%, rgba(3,11,15,.66) 0%, rgba(3,11,15,.36) 55%, rgba(3,11,15,0) 78%);}
   .orn{display:flex; align-items:center; gap:12px; margin:14px auto 2px; max-width:300px;}
   .orn::before,.orn::after{content:""; flex:1; height:1px; background:linear-gradient(90deg, transparent, rgba(208,181,120,.6));}
   .orn::after{background:linear-gradient(90deg, rgba(208,181,120,.6), transparent);}
@@ -154,9 +159,9 @@
   #eng-stat{font-size:12px; margin-top:14px; line-height:1.7;}
   .mountains{position:fixed; left:0; right:0; bottom:0; height:44vh; z-index:0; pointer-events:none;}
   .mountains svg{width:100%; height:100%; display:block;}
-  .moon{position:fixed; top:2.2vh; right:3.5vw; width:58px; height:58px; border-radius:50%; z-index:0; pointer-events:none;
+  .moon{position:fixed; top:1.4vh; right:2.2vw; width:52px; height:52px; border-radius:50%; z-index:0; pointer-events:none;
     background:radial-gradient(circle at 42% 40%, #fbfefb 0%, #e6f0e9 55%, #cfded4 100%);
-    box-shadow:0 0 44px 12px rgba(230,242,235,.20), 0 0 110px 44px rgba(230,242,235,.07); opacity:.92;}
+    box-shadow:0 0 36px 10px rgba(230,242,235,.16), 0 0 90px 36px rgba(230,242,235,.05); opacity:.85;}
   .side-poem{position:fixed; top:15vh; left:12px; z-index:0; pointer-events:none;
     writing-mode:vertical-rl; letter-spacing:.5em; font-size:12.5px; color:rgba(230,242,235,.5);}
 
@@ -276,9 +281,11 @@
 
   <!-- HOME -->
   <section id="scr-home" class="scr on">
+    <div class="title-zone">
     <h1 class="title">街歩き撮る</h1>
     <div class="subtitle">街を歩いて撮る。裁くのは、AI審査員</div>
     <div class="orn"><i></i></div>
+    </div>
     <div class="rulebox">
       <div class="rb-h">勝負のしかた</div>
       <p>それぞれ<b>街へ出て</b>、景色を撮る。制限時間内に<b>五枚</b>を提出すると、<b>AI審査員</b>が一枚ずつ採点する。勝敗は、五枚の<b>平均点</b>で決まる。部屋には最大<b>13人</b>まで入れる。</p>
