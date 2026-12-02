@@ -178,6 +178,16 @@
   .addph{transition:transform .28s ease, border-color .28s ease;}
   .addph:active{transform:scale(.992);}
   @media (prefers-reduced-motion: reduce){ .scr{transition:none;} #veil{display:none;} }
+
+  .rankrow{display:flex; align-items:center; gap:12px; background:var(--panel); border:1px solid var(--line); border-radius:14px; padding:12px 14px; margin-top:10px;}
+  .rankrow .rk{font-size:18px; font-weight:700; color:var(--sub); min-width:36px; text-align:center;}
+  .rankrow .rn{flex:1; font-size:15px; letter-spacing:.05em; min-width:0;}
+  .rankrow .rn small{display:block; color:var(--sub); font-size:11.5px; margin-top:2px;}
+  .rankrow .ra{font-size:27px; font-weight:700; font-family:"Hiragino Sans",sans-serif;}
+  .rankrow.win{border-color:var(--gold); animation:glowPulse 1.6s ease-in-out infinite;}
+  .rankrow.win .ra{color:var(--gold);}
+  .rankrow.win .rk{color:var(--gold);}
+  #res-vs{display:block;}
 </style>
 </head>
 <body>
@@ -192,12 +202,12 @@
     <h1 class="title">景色戦争</h1>
     <div class="subtitle">街にくりだし、撮って、AI審査員が裁く</div>
     <div class="rulebox">
-      二人それぞれ<b>街へ出て</b>、景色を撮る。制限時間内に決められた枚数を提出すると、
+      それぞれ<b>街へ出て</b>、景色を撮る。制限時間内に決められた枚数を提出すると、
       <b>AI審査員</b>が一枚ずつ採点する。勝敗は、写真の<b>平均点</b>で決まる。<br>
       審査員は画質だけを見ない。<b>何が写っているか</b>（人・猫・駅・川…）と、
       その写真が<b>アートの文脈</b>（決定的瞬間・映画的・侘び寂び…）のどこに立つかまで読む。
       評価軸は9つ ― 色彩・光影・構図・解像・被写体・<b>建築美</b>・<b>人の瞬間（笑顔）</b>・<b>自然</b>・文脈。<br>
-      いい景色は、歩いた先にしかない。
+      部屋には最大<b>13人</b>まで入れる。いい景色は、歩いた先にしかない。
     </div>
     <label class="flabel">あなたの名前</label>
     <input type="text" id="inp-name" maxlength="12" placeholder="名前">
@@ -208,7 +218,7 @@
     <button class="ghost" id="btn-solo">審査だけ試す（ひとり）</button>
     <button class="ghost" id="btn-demo">デモを見る（遊び方）</button>
     <p class="muted center" id="eng-stat">文脈エンジン（AI）読み込み中…</p>
-    <p class="muted center" style="margin-top:6px;">部屋を作った人がコードを伝え、もう一人が入力すると対戦できます。</p>
+    <p class="muted center" style="margin-top:6px;">部屋を作った人がコードを伝え、みんなが入力すると対戦できます。</p>
   </section>
 
   <!-- LOBBY -->
@@ -250,7 +260,7 @@
   <!-- WAIT -->
   <section id="scr-wait" class="scr">
     <h2 class="center" style="letter-spacing:.1em;">提出済み</h2>
-    <p class="center muted blink">相手の提出を待っています…</p>
+    <p class="center muted blink">みんなの提出を待っています…</p>
     <div class="grid" id="wait-grid"></div>
     <button class="ghost" id="btn-leave3">部屋を出る</button>
   </section>
@@ -264,11 +274,11 @@
     <div id="res-detail" style="display:none;">
       <div class="secttl">審査員総評</div>
       <div class="judge"><div class="jh">AI審査員</div><div class="jt" id="res-judge"></div></div>
-      <div class="secttl">部門別の平均</div>
+      <div class="secttl">部門別のいちばん</div>
       <div class="card" id="res-cats" style="margin-top:6px;"></div>
       <div class="secttl">あなたの写真</div>
       <div class="grid" id="res-grid-me"></div>
-      <div class="secttl">相手の写真</div>
+      <div class="secttl">みんなの写真</div>
       <div class="grid" id="res-grid-opp"></div>
       <p class="center muted" id="res-tally" style="margin-top:16px;"></p>
       <button class="primary" id="btn-next" style="display:none;">次の勝負へ</button>
@@ -369,31 +379,42 @@ function r1(v){ return Math.round(v*10)/10; }
 /* ============ 対戦の状態 ============ */
 var PHOTO_N = 5;                 /* 出す写真は5枚で固定 */
 var TOPIC_PREFIX = 'shimazu/keishiki/v1/';
+var MAX_PLAYERS = 13;
 var S = {
   name: localStorage.getItem('ks_name') || '',
   role: null,            /* 'host' | 'guest' */
   code: null,
   client: null,
-  oppName: null,
+  key: null,             /* この端末の参加者キー */
+  hostKey: null,
+  players: [],           /* [{key, name}] ロスター */
   started: false,
   mins: 30,
   startTs: 0,
   myPhotos: [],          /* {data, score, cats, title, comment} */
-  oppPhotos: [],
-  oppProgress: 0,
+  photosBy: {},          /* key -> [photo] */
+  progressBy: {},        /* key -> count */
+  submittedBy: {},       /* key -> count */
+  expected: [],          /* この勝負の参加者キー */
   mySubmitted: false,
-  oppSubmitted: false,
-  oppCount: 0,
   resultShown: false,
-  wins: { me: 0, opp: 0 },
+  winsBy: {},            /* key -> wins */
   timerInt: null,
   pingInt: null,
-  soloPhotos: []
+  soloPhotos: [],
+  oppName: null          /* 互換用: 最初の相手の名前 */
 };
+function myKey(){ return S.key; }
+function nameOf(k){
+  for (var i=0;i<S.players.length;i++) if (S.players[i].key === k) return S.players[i].name;
+  return '相手';
+}
+function syncCompat(){
+  var o = S.players.filter(function(p){ return p.key !== S.key; });
+  S.oppName = o.length ? o[0].name : null;
+}
 $('inp-name').value = S.name;
 
-function myKey(){ return S.role === 'host' ? 'host' : 'guest'; }
-function oppKey(){ return S.role === 'host' ? 'guest' : 'host'; }
 
 function genCode(){
   var chars = 'ABCDEFGHJKMNPQRSTUVWXYZ23456789', s = '';
@@ -413,16 +434,20 @@ function clearRetained(){
 
 function connect(code, asHost){
   S.code = code; S.role = asHost ? 'host' : 'guest';
-  S.started = false; S.mySubmitted = false; S.oppSubmitted = false;
-  S.resultShown = false; S.myPhotos = []; S.oppPhotos = []; S.oppProgress = 0;
+  S.key = 'p' + Math.random().toString(36).slice(2, 10);
+  S.started = false; S.mySubmitted = false; S.resultShown = false;
+  S.myPhotos = []; S.photosBy = {}; S.progressBy = {}; S.submittedBy = {}; S.expected = [];
+  if (asHost){ S.hostKey = S.key; S.players = [{key: S.key, name: S.name}]; }
+  else { S.hostKey = null; S.players = [{key: S.key, name: S.name}]; }
+  syncCompat();
   var cid = 'ks-' + Math.random().toString(36).slice(2,10);
   S.client = mqtt.connect('wss://broker.emqx.io:8084/mqtt', {clientId: cid, reconnectPeriod: 3000});
   S.client.on('connect', function(){
     S.client.subscribe(topic());
-    if (asHost) sendRetained({t:'lobby', name:S.name});
-    else send({t:'join', name:S.name});
+    if (asHost) broadcastRoster();
+    else send({t:'join', name:S.name, key:S.key});
     clearInterval(S.pingInt);
-    S.pingInt = setInterval(function(){ send({t:'ping', name:S.name, role:S.role}); }, 6000);
+    S.pingInt = setInterval(function(){ send({t:'ping', name:S.name, key:S.key, role:S.role}); }, 6000);
   });
   S.client.on('message', function(tp, payload){
     var msg; try { msg = JSON.parse(payload.toString()); } catch(e){ return; }
@@ -432,47 +457,70 @@ function connect(code, asHost){
   S.client.on('error', function(){ toast('接続で問題が起きました'); });
 }
 
+function broadcastRoster(){
+  sendRetained({t:'roster', players:S.players, host:S.hostKey});
+}
+function hostAddPlayer(key, name){
+  if (!key || key === S.key || S.role !== 'host') return;
+  for (var i=0;i<S.players.length;i++){
+    if (S.players[i].key === key){ if (name) S.players[i].name = name; return; }
+  }
+  if (S.players.length >= MAX_PLAYERS){ send({t:'full', to:key}); return; }
+  S.players.push({key:key, name:name || '名無し'});
+  syncCompat(); broadcastRoster(); renderLobby();
+  toast((name || '誰か') + 'さんが入りました');
+}
 function onMsg(m){
+  if (m.t === 'roster'){
+    if (S.role === 'guest'){
+      S.players = m.players || S.players;
+      S.hostKey = m.host || S.hostKey;
+      syncCompat(); renderLobby();
+    }
+    return;
+  }
+  if (m.t === 'full'){
+    if (m.to === S.key){ toast('この部屋は満員です（最大13人）', 4200); leaveRoom(); }
+    return;
+  }
   if (m.t === 'lobby'){
-    if (S.role === 'guest' && !S.oppName){ S.oppName = m.name; renderLobby(); }
-    if (S.role === 'guest') send({t:'join', name:S.name});
+    if (S.role === 'guest') send({t:'join', name:S.name, key:S.key});
     return;
   }
   if (m.t === 'join'){
-    if (S.role === 'host' && !S.oppName){ S.oppName = m.name; renderLobby(); toast(m.name + 'さんが入りました'); }
-    if (S.role === 'host') send({t:'hostinfo', name:S.name});
-    return;
-  }
-  if (m.t === 'hostinfo'){
-    if (S.role === 'guest'){ S.oppName = m.name; renderLobby(); }
+    if (S.role === 'host') hostAddPlayer(m.key, m.name);
     return;
   }
   if (m.t === 'ping'){
-    if (m.role !== S.role && !S.oppName){ S.oppName = m.name; renderLobby(); }
+    if (S.role === 'host'){
+      hostAddPlayer(m.key, m.name);
+      send({t:'roster', players:S.players, host:S.hostKey});
+    }
     return;
   }
   if (m.t === 'start'){
     if (S.started) return;
-    beginMatch(m.mins, m.ts);
+    beginMatch(m.mins, m.ts, m.players);
     return;
   }
   if (m.t === 'progress'){
-    if (m.from !== myKey()){ S.oppProgress = m.count; renderProgress(); }
+    if (m.from !== myKey()){ S.progressBy[m.from] = m.count; renderProgress(); }
     return;
   }
   if (m.t === 'photo'){
     if (m.from !== myKey()){
-      S.oppPhotos[m.idx] = m.photo;
-      if (S.mySubmitted && !S.resultShown) checkBothSubmitted();
+      if (!S.photosBy[m.from]) S.photosBy[m.from] = [];
+      S.photosBy[m.from][m.idx] = m.photo;
+      if (S.mySubmitted && !S.resultShown) checkAllSubmitted();
     }
     return;
   }
   if (m.t === 'submitted'){
     if (m.from !== myKey()){
-      S.oppSubmitted = true;
-      S.oppCount = m.count || 0;
-      if (S.mySubmitted) checkBothSubmitted();
-      else toast('相手が提出しました。あなたの提出を待っています');
+      S.submittedBy[m.from] = m.count || 0;
+      if (S.mySubmitted) checkAllSubmitted();
+      else toast(nameOf(m.from) + 'さんが提出しました');
+      renderProgress();
     }
     return;
   }
@@ -481,11 +529,21 @@ function onMsg(m){
     return;
   }
   if (m.t === 'bye'){
-    if (m.from !== myKey()){
-      toast('相手が部屋を出ました');
-      S.oppName = null; S.oppSubmitted = false; S.oppPhotos = []; S.oppProgress = 0;
-      if (!S.resultShown) backToLobby();
+    if (m.from === myKey()) return;
+    if (m.from === S.hostKey && S.role === 'guest'){
+      toast('ホストが部屋を閉じました');
+      leaveRoom();
+      return;
     }
+    var nm = nameOf(m.from);
+    S.players = S.players.filter(function(p){ return p.key !== m.from; });
+    S.expected = S.expected.filter(function(k){ return k !== m.from; });
+    delete S.photosBy[m.from]; delete S.progressBy[m.from]; delete S.submittedBy[m.from];
+    syncCompat();
+    if (S.role === 'host') broadcastRoster();
+    toast(nm + 'さんが部屋を出ました');
+    if (S.started && S.mySubmitted && !S.resultShown) checkAllSubmitted();
+    if (!S.started) renderLobby();
     return;
   }
 }
@@ -494,16 +552,19 @@ function onMsg(m){
 function renderLobby(){
   $('lob-code').textContent = S.code || '-----';
   var html = '';
-  html += '<span class="pill me">' + esc(S.name) + '（あなた）</span>';
-  if (S.oppName) html += '<span class="pill">' + esc(S.oppName) + '</span>';
-  else html += '<span class="pill">相手を待っています…</span>';
+  S.players.forEach(function(p){
+    if (p.key === S.key) html += '<span class="pill me">' + esc(p.name) + '（あなた）</span>';
+    else html += '<span class="pill">' + esc(p.name) + '</span>';
+  });
+  if (S.players.length < 2) html += '<span class="pill">参加者を待っています…</span>';
+  html += '<div class="muted" style="margin-top:6px;">' + S.players.length + ' / ' + MAX_PLAYERS + '人</div>';
   $('lob-players').innerHTML = html;
   if (S.role === 'host'){
     $('lob-host-set').style.display = 'block';
     $('lob-wait').style.display = 'none';
     var b = $('btn-start');
-    b.disabled = !S.oppName;
-    b.textContent = S.oppName ? '勝負開始（街へ出る）' : '相手を待っています';
+    b.disabled = S.players.length < 2;
+    b.textContent = S.players.length >= 2 ? '勝負開始（' + S.players.length + '人で街へ出る）' : 'あと1人以上を待っています';
   } else {
     $('lob-host-set').style.display = 'none';
     $('lob-wait').style.display = 'block';
@@ -526,7 +587,7 @@ $('btn-join').onclick = function(){
   connect(code, false);
   show('scr-lobby'); renderLobby();
   setTimeout(function(){
-    if (!S.oppName) toast('そのコードの部屋が見つかりません（ホストが部屋を開いているか確認してください）', 4200);
+    if (!S.hostKey) toast('そのコードの部屋が見つかりません（ホストが部屋を開いているか確認してください）', 4200);
   }, 9000);
 };
 var chipGroups = [['chips-mins','m']];
@@ -541,10 +602,11 @@ chipGroups.forEach(function(g){
   });
 });
 $('btn-start').onclick = function(){
-  if (S.role !== 'host' || !S.oppName) return;
+  if (S.role !== 'host' || S.players.length < 2) return;
   var ts = Date.now();
-  send({t:'start', mins:S.mins, ts:ts});
-  beginMatch(S.mins, ts);
+  var keys = S.players.map(function(p){ return p.key; });
+  send({t:'start', mins:S.mins, ts:ts, players:keys});
+  beginMatch(S.mins, ts, keys);
 };
 function leaveRoom(){
   try { send({t:'bye', from:myKey()}); } catch(e){}
@@ -552,7 +614,9 @@ function leaveRoom(){
   clearInterval(S.pingInt); clearInterval(S.timerInt);
   if (S.client){ try { S.client.end(true); } catch(e){} S.client = null; }
   S.role = null; S.code = null; S.oppName = null; S.started = false;
-  S.myPhotos = []; S.oppPhotos = []; S.mySubmitted = false; S.oppSubmitted = false; S.resultShown = false;
+  S.players = []; S.hostKey = null; S.expected = [];
+  S.myPhotos = []; S.photosBy = {}; S.progressBy = {}; S.submittedBy = {};
+  S.mySubmitted = false; S.resultShown = false;
   show('scr-home');
 }
 $('btn-leave1').onclick = leaveRoom;
@@ -563,10 +627,11 @@ $('btn-home1').onclick = leaveRoom;
 
 <script>
 /* ============ 勝負の進行 ============ */
-function beginMatch(mins, ts){
+function beginMatch(mins, ts, keys){
   S.started = true; S.mins = mins; S.startTs = ts;
-  S.myPhotos = []; S.oppPhotos = []; S.oppProgress = 0; S.oppCount = 0;
-  S.mySubmitted = false; S.oppSubmitted = false; S.resultShown = false;
+  S.expected = (keys && keys.length) ? keys.slice() : S.players.map(function(p){ return p.key; });
+  S.myPhotos = []; S.photosBy = {}; S.progressBy = {}; S.submittedBy = {};
+  S.mySubmitted = false; S.resultShown = false;
   $('play-add').style.display = 'flex';
   $('play-info').textContent = '街へ出て、景色を撮ってください';
   show('scr-play');
@@ -589,8 +654,12 @@ function tickTimer(){
 }
 function renderProgress(){
   var html = '<span class="pill me">あなた ' + S.myPhotos.length + ' / ' + PHOTO_N + '枚</span>';
-  html += '<span class="pill">' + esc(S.oppName || '相手') + ' ' + S.oppProgress + ' / ' + PHOTO_N + '枚</span>';
-  $('play-progress').innerHTML = html;
+  S.expected.forEach(function(k){
+    if (k === myKey()) return;
+    var done = S.submittedBy[k] != null;
+    html += '<span class="pill">' + esc(nameOf(k)) + ' ' + (S.progressBy[k] || 0) + ' / ' + PHOTO_N + '枚' + (done ? '・提出済' : '') + '</span>';
+  });
+  var pg = $('play-progress'); if (pg) pg.innerHTML = html;
   $('btn-submit').disabled = S.myPhotos.length === 0;
   $('btn-submit').textContent = S.myPhotos.length >= PHOTO_N
     ? '提出する（5枚そろった）' : '提出する（いまの平均で勝負）';
@@ -1031,11 +1100,17 @@ $('btn-submit').onclick = function(){
     g.appendChild(d);
   });
   show('scr-wait');
-  checkBothSubmitted();
+  checkAllSubmitted();
 };
-function checkBothSubmitted(){
-  if (!S.mySubmitted || !S.oppSubmitted || S.resultShown) return;
-  if (S.oppPhotos.filter(Boolean).length < S.oppCount) return; /* 写真の到着待ち */
+function checkAllSubmitted(){
+  if (!S.mySubmitted || S.resultShown) return;
+  for (var i=0;i<S.expected.length;i++){
+    var k = S.expected[i];
+    if (k === myKey()) continue;
+    if (S.submittedBy[k] == null) return;
+    var got = (S.photosBy[k] || []).filter(Boolean).length;
+    if (got < S.submittedBy[k]) return; /* 写真の到着待ち */
+  }
   S.resultShown = true;
   showResult();
 }
@@ -1095,30 +1170,41 @@ function photoCard(p, animate){
   return d;
 }
 function showResult(){
-  var me = S.myPhotos, op = S.oppPhotos.filter(Boolean);
-  var myAvg = avgOf(me), opAvg = avgOf(op);
-  var win = myAvg > opAvg ? 'me' : (opAvg > myAvg ? 'opp' : 'draw');
-  if (win === 'me') S.wins.me++; else if (win === 'opp') S.wins.opp++;
+  var entries = [];
+  S.expected.forEach(function(k){
+    var photos = (k === myKey()) ? S.myPhotos : (S.photosBy[k] || []).filter(Boolean);
+    entries.push({ key:k, name:nameOf(k), photos:photos, avg:avgOf(photos), cats:catAvg(photos) });
+  });
+  entries.sort(function(a, b){ return b.avg - a.avg; });
+  var top = entries[0];
+  var tieTop = entries.length > 1 && entries[1].avg === top.avg;
+  if (!tieTop) S.winsBy[top.key] = (S.winsBy[top.key] || 0) + 1;
   show('scr-result');
-  $('res-banner').textContent = win === 'draw' ? '引き分け' : (win === 'me' ? 'あなたの勝ち' : '相手の勝ち');
-  $('res-sub').textContent = '勝敗は平均点で決まります';
+  $('res-banner').textContent = tieTop ? '引き分け' : (top.key === myKey() ? 'あなたの勝ち' : top.name + ' の勝ち');
+  $('res-sub').textContent = entries.length + '人の勝負 ― 勝敗は平均点で決まります';
   var vs = $('res-vs');
-  vs.innerHTML =
-    '<div class="vsbox' + (win==='me'?' win':'') + '"><div class="who">' + esc(S.name) + '（あなた）・' + me.length + '枚</div><div class="avg">' + myAvg.toFixed(1) + '</div><div class="muted">平均点</div></div>' +
-    '<div class="vsbox' + (win==='opp'?' win':'') + '"><div class="who">' + esc(S.oppName || '相手') + '・' + op.length + '枚</div><div class="avg">' + opAvg.toFixed(1) + '</div><div class="muted">平均点</div></div>';
-  /* 1枚ずつ交互に公開する */
+  var medals = ['一', '二', '三'];
+  vs.innerHTML = entries.map(function(e, i){
+    return '<div class="rankrow' + (!tieTop && i === 0 ? ' win' : '') + '">' +
+      '<span class="rk">' + (medals[i] || (i + 1)) + '位</span>' +
+      '<span class="rn">' + esc(e.name) + (e.key === myKey() ? '（あなた）' : '') +
+      '<small>' + e.photos.length + '枚提出' + ((S.winsBy[e.key] || 0) ? ' ・ 通算' + S.winsBy[e.key] + '勝' : '') + '</small></span>' +
+      '<span class="ra">' + e.avg.toFixed(1) + '</span></div>';
+  }).join('');
   var rev = $('res-reveal'); rev.innerHTML = '';
   $('res-detail').style.display = 'none';
+  var revealEntries = entries.slice(0, 3);
   var seq = [];
-  for (var i=0;i<Math.max(me.length, op.length);i++){
-    if (me[i]) seq.push({p:me[i], who:S.name + 'の一枚'});
-    if (op[i]) seq.push({p:op[i], who:(S.oppName || '相手') + 'の一枚'});
+  for (var i = 0; i < PHOTO_N; i++){
+    revealEntries.forEach(function(e){
+      if (e.photos[i]) seq.push({p: e.photos[i], who: e.name + 'の一枚'});
+    });
   }
   var step = 0;
   function nextStep(){
     if (step >= seq.length){
       $('res-detail').style.display = 'block';
-      renderDetail(me, op, myAvg, opAvg, win);
+      renderDetail(entries, top, tieTop);
       celebrate();
       return;
     }
@@ -1134,47 +1220,62 @@ function showResult(){
   }
   setTimeout(nextStep, 900);
 }
-function renderDetail(me, op, myAvg, opAvg, win){
-  var mc = catAvg(me), oc = catAvg(op);
+function renderDetail(entries, top, tieTop){
   var keys = ['色彩','光影','構図','解像','被写体','建築美','人の瞬間','自然','文脈'];
   var html = '';
   keys.forEach(function(k){
+    var best = entries[0];
+    entries.forEach(function(e){ if (e.cats[k] > best.cats[k]) best = e; });
     var mx = CATMAX[k] || 20;
     html += '<div class="vsbar"><span class="nm">' + k + '</span>' +
-      '<span class="half"><span class="vl">' + mc[k].toFixed(1) + '</span><span class="tr"><span class="fl" style="width:' + (mc[k]/mx*100) + '%"></span></span></span>' +
-      '<span class="half r"><span class="vl">' + oc[k].toFixed(1) + '</span><span class="tr"><span class="fl" style="width:' + (oc[k]/mx*100) + '%"></span></span></span></div>';
+      '<span class="half"><span class="vl" style="width:64px;">' + esc(best.name) + '</span>' +
+      '<span class="tr"><span class="fl" style="width:' + (best.cats[k] / mx * 100) + '%"></span></span></span>' +
+      '<span class="vl">' + best.cats[k].toFixed(1) + '</span></div>';
   });
   $('res-cats').innerHTML = html;
   var gm = $('res-grid-me'); gm.innerHTML = '';
-  me.forEach(function(p){
+  S.myPhotos.forEach(function(p){
     var d = document.createElement('div'); d.className = 'ph';
     d.innerHTML = '<img src="' + p.data + '"><div class="sc"><span class="pts">' + r1(p.score) + '</span> <span class="ttl">' + esc(p.title) + '</span></div>';
     gm.appendChild(d);
   });
-  var go = $('res-grid-opp'); go.innerHTML = '';
-  op.forEach(function(p){
-    var d = document.createElement('div'); d.className = 'ph';
-    d.innerHTML = '<img src="' + p.data + '"><div class="sc"><span class="pts">' + r1(p.score) + '</span> <span class="ttl">' + esc(p.title) + '</span></div>';
-    go.appendChild(d);
+  var go = $('res-grid-opp'); go.className = ''; go.innerHTML = '';
+  entries.forEach(function(e){
+    if (e.key === myKey()) return;
+    var head = document.createElement('div');
+    head.className = 'secttl';
+    head.textContent = e.name + '（平均 ' + e.avg.toFixed(1) + '）';
+    go.appendChild(head);
+    var grid = document.createElement('div'); grid.className = 'grid';
+    e.photos.forEach(function(p){
+      var d = document.createElement('div'); d.className = 'ph';
+      d.innerHTML = '<img src="' + p.data + '"><div class="sc"><span class="pts">' + r1(p.score) + '</span> <span class="ttl">' + esc(p.title) + '</span></div>';
+      grid.appendChild(d);
+    });
+    go.appendChild(grid);
   });
-  /* 総評 */
-  var winnerName = win === 'me' ? S.name : (S.oppName || '相手');
-  var wCats = win === 'me' ? mc : oc, lCats = win === 'me' ? oc : mc;
-  var topCat = keys[0], i;
-  for (i=0;i<keys.length;i++) if (wCats[keys[i]] - lCats[keys[i]] > wCats[topCat] - lCats[topCat]) topCat = keys[i];
-  var diff = Math.abs(myAvg - opAvg);
+  var second = entries[1];
+  var fieldAvg = {};
+  keys.forEach(function(k){
+    var s = 0; entries.forEach(function(e){ s += e.cats[k]; });
+    fieldAvg[k] = entries.length ? s / entries.length : 0;
+  });
+  var topCat = keys[0];
+  keys.forEach(function(k){ if (top.cats[k] - fieldAvg[k] > top.cats[topCat] - fieldAvg[topCat]) topCat = k; });
   var txt;
-  if (win === 'draw'){
-    txt = '平均点が並んだ。街は、どちらにも同じだけの景色を見せたということだ。歩き方を変えて、もう一勝負。';
-  } else if (diff >= 10){
-    txt = winnerName + 'の圧勝だ。決め手は「' + topCat + '」。平均で' + diff.toFixed(1) + '点の差は、偶然ではつかない。負けた側は、歩く速度を落として景色を探し直すといい。';
-  } else if (diff >= 3){
-    txt = winnerName + 'が確かな差で制した。「' + topCat + '」で圧したのが大きい。だが、相手の写真にも光る一枚があった。平均の差は' + diff.toFixed(1) + '点。次は覆せる差だ。';
+  if (tieTop){
+    txt = '平均点が並んだ。街は、誰にも同じだけの景色を見せたということだ。歩き方を変えて、もう一勝負。';
+  } else if (second && top.avg - second.avg >= 10){
+    txt = top.name + 'の圧勝だ。決め手は「' + topCat + '」。二位との差は' + (top.avg - second.avg).toFixed(1) + '点。偶然ではつかない差だ。';
+  } else if (second && top.avg - second.avg >= 3){
+    txt = top.name + 'が確かな差で制した。「' + topCat + '」で場を圧したのが大きい。二位との差は' + (top.avg - second.avg).toFixed(1) + '点。次は覆せる差だ。';
   } else {
-    txt = '紙一重だった。平均の差はわずか' + diff.toFixed(1) + '点。「' + topCat + '」のわずかな差が、勝敗を分けた。どちらも街をよく見ている。';
+    txt = '紙一重だった。' + top.name + 'の「' + topCat + '」が、わずかに場を上回った。誰の写真にも光る一枚があった。';
   }
   $('res-judge').textContent = txt;
-  $('res-tally').textContent = '通算 ― あなた ' + S.wins.me + '勝 / 相手 ' + S.wins.opp + '勝';
+  $('res-tally').textContent = '通算 ― ' + entries.map(function(e){
+    return (e.key === myKey() ? 'あなた' : e.name) + ' ' + (S.winsBy[e.key] || 0) + '勝';
+  }).join(' / ');
   var nb = $('btn-next');
   if (S.role === 'host'){ nb.style.display = 'block'; nb.textContent = '次の勝負へ（条件を決め直す）'; }
   else { nb.style.display = 'block'; nb.textContent = 'ロビーへ戻る'; }
@@ -1184,8 +1285,8 @@ $('btn-next').onclick = function(){
   backToLobby();
 };
 function backToLobby(){
-  S.started = false; S.mySubmitted = false; S.oppSubmitted = false; S.resultShown = false;
-  S.myPhotos = []; S.oppPhotos = []; S.oppProgress = 0;
+  S.started = false; S.mySubmitted = false; S.resultShown = false;
+  S.myPhotos = []; S.photosBy = {}; S.progressBy = {}; S.submittedBy = {}; S.expected = [];
   clearInterval(S.timerInt);
   show('scr-lobby'); renderLobby();
 }
@@ -1317,9 +1418,9 @@ async function playDemo(){
   $('demo-end').style.display = 'none';
   var st = $('demo-stage'); st.innerHTML = '';
   var intro = document.createElement('div');
-  intro.innerHTML = '<div class="demo-poem fadein">二人で街に出て、景色を撮り合う。<br>審査員はAI。文脈まで読む、静かな審判。</div>' +
+  intro.innerHTML = '<div class="demo-poem fadein">街に出て、景色を撮り合う。<br>審査員はAI。文脈まで読む、静かな審判。</div>' +
     '<div class="card demo-steps">' +
-    '<div class="demo-step"><span class="no">一</span><span class="tx"><b>街に出る</b><span>二人、それぞれの街へ。制限時間の中で歩く。</span></span></div>' +
+    '<div class="demo-step"><span class="no">一</span><span class="tx"><b>街に出る</b><span>それぞれの街へ。制限時間の中で歩く。</span></span></div>' +
     '<div class="demo-step"><span class="no">二</span><span class="tx"><b>五枚、撮る</b><span>心に触れた景色を、五枚だけ選ぶ。</span></span></div>' +
     '<div class="demo-step"><span class="no">三</span><span class="tx"><b>審査員が裁く</b><span>九つの評価軸で読み、五枚の平均点で勝敗が決まる。</span></span></div></div>';
   st.appendChild(intro);
