@@ -134,6 +134,11 @@
   @keyframes glowPulse{0%,100%{box-shadow:0 0 0 1px var(--gold) inset, 0 0 12px rgba(217,164,65,.25);}
     50%{box-shadow:0 0 0 1px var(--gold) inset, 0 0 30px rgba(217,164,65,.55);}}
   .banner{text-shadow:0 2px 18px rgba(217,164,65,.35);}
+  .tagrow{margin-top:7px;}
+  .tagchip{display:inline-block; background:#2b2110; border:1px solid var(--gold); color:var(--gold);
+    border-radius:999px; padding:3px 11px; font-size:12px; margin:2px 3px 2px 0; letter-spacing:.06em;}
+  .tagchip.dim{background:var(--panel2); border-color:var(--line); color:var(--sub);}
+  #eng-stat{font-size:12px; margin-top:14px; line-height:1.7;}
 </style>
 </head>
 <body>
@@ -147,6 +152,9 @@
     <div class="rulebox">
       二人それぞれ<b>街へ出て</b>、景色を撮る。制限時間内に決められた枚数を提出すると、
       <b>AI審査員</b>が一枚ずつ採点する。勝敗は、写真の<b>平均点</b>で決まる。<br>
+      審査員は画質だけを見ない。<b>何が写っているか</b>（人・猫・駅・川…）と、
+      その写真が<b>アートの文脈</b>（決定的瞬間・映画的・侘び寂び…）のどこに立つかまで読む。
+      評価軸は9つ ― 色彩・光影・構図・解像・被写体・<b>建築美</b>・<b>人の瞬間（笑顔）</b>・<b>自然</b>・文脈。<br>
       いい景色は、歩いた先にしかない。
     </div>
     <label class="flabel">あなたの名前</label>
@@ -156,7 +164,8 @@
     <input type="text" class="code" id="inp-code" maxlength="5" placeholder="ABCDE">
     <button class="ghost" id="btn-join">部屋に入る</button>
     <button class="ghost" id="btn-solo">審査だけ試す（ひとり）</button>
-    <p class="muted center" style="margin-top:18px;">部屋を作った人がコードを伝え、もう一人が入力すると対戦できます。</p>
+    <p class="muted center" id="eng-stat">文脈エンジン（AI）読み込み中…</p>
+    <p class="muted center" style="margin-top:6px;">部屋を作った人がコードを伝え、もう一人が入力すると対戦できます。</p>
   </section>
 
   <!-- LOBBY -->
@@ -246,6 +255,30 @@
 if (typeof mqtt === 'undefined') {
   document.write('<script src="https://cdn.jsdelivr.net/npm/mqtt@5.10.1/dist/mqtt.min.js"><\/script>');
 }
+</script>
+<script type="module">
+/* 文脈エンジン: 端末内で動く視覚AI (CLIP) を読み込む。失敗しても画質審査で遊べる。 */
+window.__clip = { status: 'loading', classify: null };
+(async function(){
+  try {
+    var mod = null;
+    try { mod = await import('https://cdn.jsdelivr.net/npm/@huggingface/transformers@3.3.1/+esm'); }
+    catch (e1) { mod = await import('https://cdn.jsdelivr.net/npm/@huggingface/transformers@3.3.1/dist/transformers.min.js'); }
+    mod.env.allowLocalModels = false;
+    try {
+      if (mod.env.backends && mod.env.backends.onnx && mod.env.backends.onnx.wasm)
+        mod.env.backends.onnx.wasm.numThreads = 2;
+    } catch (e2) {}
+    var clf = await mod.pipeline('zero-shot-image-classification', 'Xenova/clip-vit-base-patch32', { dtype: 'q8', device: 'wasm' });
+    window.__clip.classify = function(url, labels){
+      return clf(url, labels);
+    };
+    window.__clip.status = 'ready';
+  } catch (e3) {
+    window.__clip.status = 'failed';
+  }
+  if (window.__onClip) window.__onClip(window.__clip.status);
+})();
 </script>
 <script>
 'use strict';
@@ -542,14 +575,177 @@ function encodeForSend(img){
   }
   return data;
 }
+/* ============ 文脈エンジン（被写体とアートの文脈） ============ */
+var SUBJECTS = [
+  {en:'a photo with people in it', ja:'人'}, {en:'a portrait of a person', ja:'人の顔'},
+  {en:'a cat', ja:'猫'}, {en:'a dog', ja:'犬'}, {en:'a bird', ja:'鳥'},
+  {en:'a train station', ja:'駅'}, {en:'a train', ja:'電車'},
+  {en:'a narrow alley', ja:'路地'}, {en:'a public square', ja:'広場'},
+  {en:'a river', ja:'川'}, {en:'the sea', ja:'海'}, {en:'mountains', ja:'山'},
+  {en:'trees and greenery', ja:'緑'}, {en:'buildings and architecture', ja:'建物'},
+  {en:'a bridge', ja:'橋'}, {en:'a sunset sky', ja:'夕日'}, {en:'a night scene with lights', ja:'夜景'},
+  {en:'food and drink', ja:'食事'}, {en:'cars and traffic', ja:'車'}, {en:'flowers', ja:'花'},
+  {en:'a shrine or temple', ja:'社寺'}, {en:'a shopping street', ja:'商店街'},
+  {en:'a park', ja:'公園'}, {en:'a bicycle', ja:'自転車'}, {en:'colorful signs and billboards', ja:'看板'},
+  {en:'a discarded flyer or piece of paper lying on the ground', ja:'落ちたチラシ'},
+  {en:'overgrown weeds and tall grass', ja:'草むら'},
+  {en:'an empty vacant lot', ja:'空き地'},
+  {en:'a utility pole with electric wires', ja:'電柱'},
+  {en:'a vending machine', ja:'自販機'},
+  {en:'a concrete block wall', ja:'ブロック塀'},
+  {en:'litter and trash on the ground', ja:'ゴミ'},
+  {en:'a roadside ditch or gutter', ja:'側溝'},
+  {en:'a manhole cover', ja:'マンホール'},
+  {en:'a rusty old sign', ja:'錆びた看板'}
+];
+var CONTEXTS = [
+  {en:'a decisive moment in candid street photography', ja:'決定的瞬間'},
+  {en:'a cinematic film still', ja:'映画的'},
+  {en:'a painterly scene like an oil painting', ja:'絵画的'},
+  {en:'wabi-sabi, quiet beauty in imperfection and impermanence', ja:'侘び寂び'},
+  {en:'minimalist composition with much negative space', ja:'ミニマル'},
+  {en:'an abstract pattern of shapes and colors', ja:'抽象'},
+  {en:'a nostalgic scene full of memories', ja:'ノスタルジー'},
+  {en:'documentary photography of everyday life', ja:'ドキュメンタリー'},
+  {en:'an overlooked mundane corner full of quiet poetry', ja:'見過ごされる日常'},
+  {en:'a forgotten object left behind in the world', ja:'忘れもの'},
+  {en:'a useless but intriguing artifact observed on the street', ja:'路上観察'},
+  {en:'a polished commercial advertisement photo', ja:'広告的'},
+  {en:'a casual snapshot', ja:'スナップ'}
+];
+var AXES = [
+  {en:'beautiful architecture with elegant geometry', ja:'建築の美', key:'建築美'},
+  {en:'a person smiling in a candid joyful moment', ja:'一瞬の笑顔', key:'人の瞬間'},
+  {en:'people laughing together', ja:'一瞬の笑顔', key:'人の瞬間'},
+  {en:'a decisive moment in the life of the street', ja:'一瞬の笑顔', key:'人の瞬間'},
+  {en:'lush abundant nature with rich greenery', ja:'自然の豊かさ', key:'自然'},
+  {en:'a dramatic sky full of clouds', ja:'自然の豊かさ', key:'自然'},
+  {en:'flowers in full bloom', ja:'自然の豊かさ', key:'自然'},
+  {en:'an ordinary plain scene', ja:'日常', key:'baseline'}
+];
+var AXIS_LINE = {
+  '建築美': '建築が美しい。線と面が、景色の骨格になっている。',
+  '人の瞬間': '一瞬の笑顔を掴んだ。これは二度と撮れない一枚だ。',
+  '自然': '自然が豊かだ。緑と光が溢れている。'
+};
+var CTX_EXTRA = {
+  '決定的瞬間': 'シャッターの瞬間に、街が頷いた。',
+  '映画的': '誰かの物語の途中みたいだ。',
+  '絵画的': '写真というより、絵に近い。',
+  '侘び寂び': '傷や古さが、静かに美しい。',
+  'ミニマル': '引き算が効いている。',
+  '抽象': '形と色そのものが主題だ。',
+  'ノスタルジー': '記憶の中の景色に似ている。',
+  'ドキュメンタリー': '日常を記録する目がある。',
+  '見過ごされる日常': '誰も見ない場所に、詩は落ちている。',
+  '忘れもの': '忘れられたものが、世界の端で静かに光っている。',
+  '路上観察': '役に立たないものほど、街の本音に近い。',
+  '広告的': '完成度は高い。だが、広告の匂いもする。',
+  'スナップ': '気軽な一枚だ。文脈はまだ薄い。'
+};
+function clipStatus(){ return (window.__clip && window.__clip.status) || 'loading'; }
+var clipWaitUntil = 0;
+function waitClip(){
+  var st = clipStatus();
+  if (st !== 'loading') return Promise.resolve(st);
+  if (!clipWaitUntil) clipWaitUntil = Date.now() + 9000;
+  var until = Math.min(clipWaitUntil, Date.now() + 9000);
+  return new Promise(function(res){
+    (function poll(){
+      var s = clipStatus();
+      if (s !== 'loading' || Date.now() >= until) res(s);
+      else setTimeout(poll, 400);
+    })();
+  });
+}
+function byLabel(res){ var o = {}; (res || []).forEach(function(r){ o[r.label] = r.score; }); return o; }
+function clipSemantics(subRes, ctxRes, axesRes){
+  var sm = byLabel(subRes), cm = byLabel(ctxRes), am = byLabel(axesRes);
+  var topS = SUBJECTS[0], topP = -1;
+  SUBJECTS.forEach(function(s){ var p = sm[s.en] || 0; if (p > topP){ topP = p; topS = s; } });
+  var people = Math.max(sm['a photo with people in it'] || 0, sm['a portrait of a person'] || 0);
+  var subjPts = clamp((topP - 0.07) / 0.48, 0, 1) * 15;
+  if (people >= 0.25) subjPts = Math.min(15, subjPts + 1.5);
+  var topC = CONTEXTS[0], topCP = -1;
+  CONTEXTS.forEach(function(s){ var p = cm[s.en] || 0; if (p > topCP){ topCP = p; topC = s; } });
+  var ctxPts = clamp((topCP - 0.09) / 0.5, 0, 1) * 13;
+  if (topC.ja === 'スナップ') ctxPts = Math.min(ctxPts, 7);
+  if (topC.ja === '広告的') ctxPts = Math.min(ctxPts, 9.5);
+  /* 評価軸: 建築美・人の瞬間・自然 */
+  var axisShare = { '建築美': 0, '人の瞬間': 0, '自然': 0 };
+  AXES.forEach(function(a){
+    if (a.key === 'baseline') return;
+    var p = am[a.en] || 0;
+    if (p > axisShare[a.key]) axisShare[a.key] = p;
+  });
+  function axisPts(share, max){ return clamp((share - 0.04) / 0.55, 0, 1) * max; }
+  var archPts = axisPts(axisShare['建築美'], 10);
+  var smilePts = axisPts(axisShare['人の瞬間'], 12);
+  if (people < 0.12) smilePts = Math.min(smilePts, 2);   /* 人がいない景色に笑顔の点はつかない */
+  var natPts = axisPts(axisShare['自然'], 10);
+  var tags = [];
+  if (topP >= 0.16) tags.push(topS.ja);
+  if (people >= 0.25 && topS.ja !== '人' && topS.ja !== '人の顔') tags.push('人がいる');
+  if (archPts >= 6) tags.push('建築の美');
+  if (smilePts >= 7) tags.push('一瞬の笑顔');
+  if (natPts >= 6) tags.push('自然の豊かさ');
+  if (topCP >= 0.2) tags.push(topC.ja);
+  var lines = '';
+  if (topP >= 0.16) lines += '写っているのは' + topS.ja + 'だ。';
+  else if (topC.ja === 'スナップ') lines += '文脈がない、と切り捨てるな。その「なさ」自体が、この街の記録だ。';
+  else lines += '被写体は曖昧だ。何を撮ったのか、もう一歩近づきたい。';
+  if (people >= 0.3 && smilePts < 7) lines += '人がいる。景色に物語が生まれている。';
+  var axisPtsMap = { '建築美': archPts, '人の瞬間': smilePts, '自然': natPts };
+  var bestAxis = null, bestRatio = 0.55;
+  Object.keys(axisPtsMap).forEach(function(k){
+    var ratio = axisPtsMap[k] / CATMAX[k];
+    if (ratio > bestRatio){ bestRatio = ratio; bestAxis = k; }
+  });
+  if (bestAxis) lines += AXIS_LINE[bestAxis];
+  if (topCP >= 0.2) lines += 'これは「' + topC.ja + '」の文脈で読める一枚だ。' + (CTX_EXTRA[topC.ja] || '');
+  return { cats: { '被写体': r1(subjPts), '建築美': r1(archPts), '人の瞬間': r1(smilePts), '自然': r1(natPts), '文脈': r1(ctxPts) },
+           semTotal: r1(subjPts + archPts + smilePts + natPts + ctxPts),
+           tags: tags, lines: lines, subjectJa: topP >= 0.2 ? topS.ja : null, mode: 'clip' };
+}
+function proxySemantics(m){
+  var subj = (clamp((m.thirds - 0.30) * 34, 0, 11) + clamp(m.edgeDensity / 8.5, 0, 9) + clamp(m.balance * 5, 0, 5)) * 0.6;
+  var info = clamp(m.entropy * 1.55, 0, 12) + clamp(m.hueEntropy * 2.3, 0, 8);
+  var ctxp = (clamp(info * 1.05, 0, 21) + clamp(m.colorfulness * 0.06, 0, 4)) * 0.52;
+  var arch = clamp(m.edgeDensity / 11, 0, 5) + clamp(m.balance * 3, 0, 3) + clamp((m.thirds - 0.30) * 8, 0, 2);
+  var smile = clamp(Math.log10(m.lapVar + 1) * 0.5, 0, 3);
+  var nat = clamp(m.greenShare * 11, 0, 10);
+  var cats = { '被写体': r1(clamp(subj, 0, 15)), '建築美': r1(clamp(arch, 0, 10)),
+               '人の瞬間': r1(clamp(smile, 0, 12)), '自然': r1(clamp(nat, 0, 10)), '文脈': r1(clamp(ctxp, 0, 13)) };
+  var tot = r1(cats['被写体'] + cats['建築美'] + cats['人の瞬間'] + cats['自然'] + cats['文脈']);
+  return { cats: cats, semTotal: tot, tags: [], lines: '', subjectJa: null, mode: 'proxy' };
+}
+function judgeSemantics(dataUrl, m){
+  return waitClip().then(function(st){
+    if (st !== 'ready' || !window.__clip || !window.__clip.classify) return proxySemantics(m);
+    return Promise.all([
+      window.__clip.classify(dataUrl, SUBJECTS.map(function(s){ return s.en; })),
+      window.__clip.classify(dataUrl, CONTEXTS.map(function(s){ return s.en; })),
+      window.__clip.classify(dataUrl, AXES.map(function(s){ return s.en; }))
+    ]).then(function(res){ return clipSemantics(res[0], res[1], res[2]); })
+      .catch(function(){ return proxySemantics(m); });
+  });
+}
 function judgeDataURL(dataUrl){
   return loadImage(dataUrl).then(function(img){
     var c = drawTo(img, 256);
     var ctx = c.getContext('2d');
     var px = ctx.getImageData(0, 0, c.width, c.height);
     var m = analyzePixels(px.data, c.width, c.height);
-    var verdict = makeVerdict(m);
-    return { score: verdict.score, cats: verdict.cats, title: verdict.title, comment: verdict.comment };
+    var v = makeVerdict(m);
+    return judgeSemantics(dataUrl, m).then(function(sem){
+      var cats = { '色彩': v.cats['色彩'], '光影': v.cats['光影'], '構図': v.cats['構図'], '解像': v.cats['解像'],
+                   '被写体': sem.cats['被写体'], '建築美': sem.cats['建築美'], '人の瞬間': sem.cats['人の瞬間'],
+                   '自然': sem.cats['自然'], '文脈': sem.cats['文脈'] };
+      var score = r1(v.score + sem.semTotal);
+      var title = sem.subjectJa ? (titleHead(m) + ' ― ' + sem.subjectJa) : v.title;
+      var comment = sem.lines + v.craft + bandLine(score);
+      return { score: score, cats: cats, title: title, comment: comment, tags: sem.tags, semMode: sem.mode };
+    });
   });
 }
 function addPhotosFromFiles(files, target){
@@ -569,7 +765,7 @@ function addPhotosFromFiles(files, target){
             var data = encodeForSend(img);
             judgeDataURL(data).then(function(v){
               Snd.shutter();
-              var photo = { data:data, score:v.score, cats:v.cats, title:v.title, comment:v.comment };
+              var photo = { data:data, score:v.score, cats:v.cats, title:v.title, comment:v.comment, tags:v.tags || [], semMode:v.semMode || 'proxy' };
               if (target === 'solo'){ S.soloPhotos.push(photo); renderSolo(); }
               else {
                 S.myPhotos.push(photo);
@@ -680,42 +876,54 @@ function analyzePixels(d, w, h){
   /* 主な色相 */
   var domSec = 0, domW = -1;
   for (i=0;i<12;i++){ if (hueWeight[i] > domW){ domW = hueWeight[i]; domSec = i; } }
+  var totHW = 0; for (i=0;i<12;i++) totHW += hueWeight[i];
+  var greenShare = totHW > 0 ? (hueWeight[3] + hueWeight[4] + hueWeight[5]) / totHW : 0;
   return {
     colorfulness: colorfulness, stdL: stdL, meanL: meanL, clipRate: clipRate,
     lapVar: lapVar, thirds: thirds, balance: (balLR + balTB)/2,
-    entropy: ent, hueEntropy: hueEnt, edgeDensity: eSum/n,
+    entropy: ent, hueEntropy: hueEnt, edgeDensity: eSum/n, greenShare: greenShare,
     domHue: domSec, satMean: satSum/n, hash: Math.round((meanL*7 + colorfulness*13 + lapVar) % 997)
   };
+}
+var CATMAX = { '色彩': 12, '光影': 12, '構図': 9, '解像': 7, '被写体': 15, '建築美': 10, '人の瞬間': 12, '自然': 10, '文脈': 13 };
+function bandLine(score){
+  if (score >= 78) return '文句なしの一枚だ。';
+  if (score >= 64) return 'よく撮れている。';
+  if (score >= 50) return '悪くない。だが、決め手に欠ける。';
+  if (score >= 36) return '街はそこにあった。だが、まだ掴みきれていない。';
+  return 'これは景色の前で迷った一枚だ。';
 }
 function makeVerdict(m){
   var sCol = clamp(m.colorfulness * 0.42, 0, 20);
   var exposure = clamp(1 - Math.abs(m.meanL - 118)/130, 0, 1) * (1 - clamp(m.clipRate*1.6, 0, 0.75));
-  var sLight = clamp(m.stdL * 0.20, 0, 13.5) + exposure * 6.5;
+  var sLight = clamp(clamp(m.stdL * 0.20, 0, 13.5) + exposure * 6.5, 0, 20);
   var sSharp = clamp(Math.log10(m.lapVar + 1) * 5.2, 0, 20);
-  var sComp = clamp((m.thirds - 0.30) * 26, 0, 12) + clamp(m.balance, 0, 1) * 8;
-  var sInfo = clamp(m.entropy * 1.55, 0, 12) + clamp(m.hueEntropy * 2.3, 0, 8);
-  var cats = { 色彩: r1(sCol), 光影: r1(clamp(sLight,0,20)), 構図: r1(clamp(sComp,0,20)),
-               解像: r1(sSharp), 空気: r1(clamp(sInfo,0,20)) };
-  var score = r1(cats.色彩 + cats.光影 + cats.構図 + cats.解像 + cats.空気);
-  return { score: score, cats: cats, title: makeTitle(m), comment: makeComment(m, cats, score) };
+  var sComp = clamp(clamp((m.thirds - 0.30) * 26, 0, 12) + clamp(m.balance, 0, 1) * 8, 0, 20);
+  var cats = { '色彩': r1(sCol * 0.6), '光影': r1(sLight * 0.6), '構図': r1(sComp * 0.45), '解像': r1(sSharp * 0.35) };
+  var score = r1(cats['色彩'] + cats['光影'] + cats['構図'] + cats['解像']);
+  var craft = makeCraftComment(m, cats);
+  return { score: score, cats: cats, title: makeTitle(m), craft: craft, comment: craft + bandLine(score), metrics: m };
 }
 var HUE_NAMES = ['茜','朱','橙','山吹','若芽','苔','浅葱','群青','藍','藤','桃','薔薇'];
-function makeTitle(m){
+function titleHead(m){
   var color = m.satMean < 0.08 ? '銀鼠' : HUE_NAMES[m.domHue];
   var time;
   if (m.meanL < 42) time = '夜';
   else if (m.meanL < 82) time = (m.domHue <= 3 || m.domHue === 11) ? '夕方' : '朝';
   else if (m.meanL < 158) time = '昼';
   else time = '白昼';
+  return color + 'の' + time;
+}
+function makeTitle(m){
   var place;
   if (m.edgeDensity > 95) place = '路地のざわめき';
   else if (m.edgeDensity > 55) place = '通りのざわめき';
   else if (m.edgeDensity > 28) place = '広場の静けさ';
   else place = '空の静けさ';
-  return color + 'の' + time + ' ― ' + place;
+  return titleHead(m) + ' ― ' + place;
 }
 function pick(pool, seed){ return pool[Math.abs(seed) % pool.length]; }
-function makeComment(m, cats, score){
+function makeCraftComment(m, cats){
   var keys = Object.keys(cats);
   var top = keys[0], low = keys[0], i;
   for (i=0;i<keys.length;i++){
@@ -736,13 +944,7 @@ function makeComment(m, cats, score){
     '解像': '細部は少し甘い。手ブレか、光の不足か。',
     '空気': '画面の情報は少なめだ。もう一要素、街の気配が欲しい。'
   };
-  var band;
-  if (score >= 78) band = '文句なしの一枚だ。';
-  else if (score >= 64) band = 'よく撮れている。';
-  else if (score >= 50) band = '悪くない。だが、決め手に欠ける。';
-  else if (score >= 36) band = '街はそこにあった。だが、まだ掴みきれていない。';
-  else band = 'これは景色の前で迷った一枚だ。';
-  return pick(TOPC[top], m.hash) + LOWC[low] + band;
+  return pick(TOPC[top], m.hash) + LOWC[low];
 }
 </script>
 
@@ -778,7 +980,7 @@ function avgOf(photos){
   return r1(s / photos.length);
 }
 function catAvg(photos){
-  var keys = ['色彩','光影','構図','解像','空気'], out = {};
+  var keys = ['色彩','光影','構図','解像','被写体','建築美','人の瞬間','自然','文脈'], out = {};
   keys.forEach(function(k){
     var s = 0; photos.forEach(function(p){ s += (p.cats[k] || 0); });
     out[k] = photos.length ? r1(s/photos.length) : 0;
@@ -802,13 +1004,21 @@ function photoCard(p, animate){
   var d = document.createElement('div'); d.className = 'card';
   var catHtml = '';
   Object.keys(p.cats).forEach(function(k){
+    var pct = Math.round(p.cats[k] / (CATMAX[k] || 20) * 100);
     catHtml += '<div class="catrow"><span class="nm">' + k + '</span><span class="bar"><i data-w="' +
-      (p.cats[k]*5) + '" style="width:' + (animate ? 0 : p.cats[k]*5) + '%"></i></span><span class="vl">' + r1(p.cats[k]) + '</span></div>';
+      pct + '" style="width:' + (animate ? 0 : pct) + '%"></i></span><span class="vl">' + r1(p.cats[k]) + '</span></div>';
   });
+  var tagHtml = '';
+  if (p.tags && p.tags.length){
+    tagHtml = '<div class="tagrow">' + p.tags.map(function(t){ return '<span class="tagchip">' + esc(t) + '</span>'; }).join('') + '</div>';
+  } else if (p.semMode === 'proxy'){
+    tagHtml = '<div class="tagrow"><span class="tagchip dim">画質審査のみ</span></div>';
+  }
   d.innerHTML = '<div class="scanwrap"><img src="' + p.data + '">' +
     (animate ? '<div class="scanbar"></div>' : '') +
     '<div class="stamp">' + r1(p.score) + '点</div></div>' +
     '<h3 style="margin-top:10px;"><span class="score-num">' + (animate ? '0.0' : r1(p.score)) + '</span>点 ― ' + esc(p.title) + '</h3>' +
+    tagHtml +
     '<div class="cmt">' + esc(p.comment) + '</div><div class="cats">' + catHtml + '</div>';
   if (!animate) d.classList.add('judged');
   d._judgeNow = function(){
@@ -861,12 +1071,13 @@ function showResult(){
 }
 function renderDetail(me, op, myAvg, opAvg, win){
   var mc = catAvg(me), oc = catAvg(op);
-  var keys = ['色彩','光影','構図','解像','空気'];
+  var keys = ['色彩','光影','構図','解像','被写体','建築美','人の瞬間','自然','文脈'];
   var html = '';
   keys.forEach(function(k){
+    var mx = CATMAX[k] || 20;
     html += '<div class="vsbar"><span class="nm">' + k + '</span>' +
-      '<span class="half"><span class="vl">' + mc[k].toFixed(1) + '</span><span class="tr"><span class="fl" style="width:' + (mc[k]*5) + '%"></span></span></span>' +
-      '<span class="half r"><span class="vl">' + oc[k].toFixed(1) + '</span><span class="tr"><span class="fl" style="width:' + (oc[k]*5) + '%"></span></span></span></div>';
+      '<span class="half"><span class="vl">' + mc[k].toFixed(1) + '</span><span class="tr"><span class="fl" style="width:' + (mc[k]/mx*100) + '%"></span></span></span>' +
+      '<span class="half r"><span class="vl">' + oc[k].toFixed(1) + '</span><span class="tr"><span class="fl" style="width:' + (oc[k]/mx*100) + '%"></span></span></span></div>';
   });
   $('res-cats').innerHTML = html;
   var gm = $('res-grid-me'); gm.innerHTML = '';
@@ -1002,8 +1213,22 @@ function celebrate(){
   })();
 }
 
+/* ============ 文脈エンジンの状態表示 ============ */
+function renderEngStat(){
+  var el = $('eng-stat'); if (!el) return;
+  var st = clipStatus();
+  el.textContent = st === 'ready'
+    ? '文脈エンジン（AI）準備OK ― 写っているものと、アートの文脈まで審査します'
+    : st === 'failed'
+      ? '文脈エンジンは読み込めませんでした（画質中心の審査になります）'
+      : '文脈エンジン（AI）読み込み中… 初回は数分かかります。そのまま遊べます';
+}
+window.__onClip = function(){ renderEngStat(); };
+setInterval(renderEngStat, 2500);
+renderEngStat();
+
 /* テスト用ハンドル */
-window.__ks = { S: S, judgeDataURL: judgeDataURL, analyzePixels: analyzePixels, makeVerdict: makeVerdict, addPhoto: function(p){ S.myPhotos.push(p); } };
+window.__ks = { S: S, judgeDataURL: judgeDataURL, analyzePixels: analyzePixels, makeVerdict: makeVerdict, clipSemantics: clipSemantics, proxySemantics: proxySemantics, addPhoto: function(p){ S.myPhotos.push(p); } };
 </script>
 </body>
 </html>
