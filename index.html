@@ -207,6 +207,7 @@
       審査員は画質だけを見ない。<b>何が写っているか</b>（人・猫・駅・川…）と、
       その写真が<b>アートの文脈</b>（決定的瞬間・映画的・侘び寂び…）のどこに立つかまで読む。
       評価軸は9つ ― 色彩・光影・構図・解像・被写体・<b>建築美</b>・<b>人の瞬間（笑顔）</b>・<b>自然</b>・文脈。<br>
+      審査員は、建築と都市を読む哲学者でもある。都市の層、路地の奥行き、内と外のあわい、余白 ― 街を思想として読む目が、文脈を決める。<br>
       部屋には最大<b>13人</b>まで入れる。いい景色は、歩いた先にしかない。
     </div>
     <label class="flabel">あなたの名前</label>
@@ -745,10 +746,17 @@ var CONTEXTS = [
   {en:'a forgotten object left behind in the world', ja:'忘れもの'},
   {en:'a useless but intriguing artifact observed on the street', ja:'路上観察'},
   {en:'a polished commercial advertisement photo', ja:'広告的'},
-  {en:'a casual snapshot', ja:'スナップ'}
+  {en:'a casual snapshot', ja:'スナップ'},
+  {en:'a city palimpsest where old and new buildings overlap in layers of time', ja:'都市の層'},
+  {en:'a narrow alley receding into quiet depth between buildings', ja:'路地の奥行き'},
+  {en:'a threshold space between street and building, neither inside nor outside', ja:'境界のあわい'},
+  {en:'emptiness and negative space in an urban landscape, the city breathing', ja:'余白の街'},
+  {en:'vertical structures reaching to the sky defining the city silhouette', ja:'垂直の意志'}
 ];
 var AXES = [
   {en:'beautiful architecture with elegant geometry', ja:'建築の美', key:'建築美'},
+  {en:'urban space with deep perspective and layered depth', ja:'都市の奥行き', key:'建築美'},
+  {en:'architecture intertwined with everyday life', ja:'生活と建築', key:'建築美'},
   {en:'a person smiling in a candid joyful moment', ja:'一瞬の笑顔', key:'人の瞬間'},
   {en:'people laughing together', ja:'一瞬の笑顔', key:'人の瞬間'},
   {en:'a decisive moment in the life of the street', ja:'一瞬の笑顔', key:'人の瞬間'},
@@ -775,7 +783,12 @@ var CTX_EXTRA = {
   '忘れもの': '忘れられたものが、世界の端で静かに光っている。',
   '路上観察': '役に立たないものほど、街の本音に近い。',
   '広告的': '完成度は高い。だが、広告の匂いもする。',
-  'スナップ': '気軽な一枚だ。文脈はまだ薄い。'
+  'スナップ': '気軽な一枚だ。文脈はまだ薄い。',
+  '都市の層': '街は書き重ねられた原稿だ。古い文字の上に、新しい暮らしが書かれている。',
+  '路地の奥行き': '路地は都市の余白だ。奥へ進むほど、街は静かになる。',
+  '境界のあわい': '内でも外でもない場所。建築がいちばん正直になるのは、そのあわいだ。',
+  '余白の街': '何もないのではない。街が息を吸っている。',
+  '垂直の意志': '上へ伸びる意志が、街の輪郭を決めている。'
 };
 function clipStatus(){ return (window.__clip && window.__clip.status) || 'loading'; }
 var clipWaitUntil = 0;
@@ -805,6 +818,8 @@ function clipSemantics(subRes, ctxRes, axesRes){
   var ctxPts = clamp((topCP - 0.09) / 0.5, 0, 1) * 13;
   if (topC.ja === 'スナップ') ctxPts = Math.min(ctxPts, 7);
   if (topC.ja === '広告的') ctxPts = Math.min(ctxPts, 9.5);
+  var PHIL_CTX = ['都市の層', '路地の奥行き', '境界のあわい', '余白の街', '垂直の意志'];
+  if (PHIL_CTX.indexOf(topC.ja) >= 0) ctxPts = Math.min(13, ctxPts + 1.5);   /* 建築的都市の哲学的視座は、文脈として重く読む */
   /* 評価軸: 建築美・人の瞬間・自然 */
   var axisShare = { '建築美': 0, '人の瞬間': 0, '自然': 0 };
   AXES.forEach(function(a){
@@ -1418,7 +1433,7 @@ async function playDemo(){
   $('demo-end').style.display = 'none';
   var st = $('demo-stage'); st.innerHTML = '';
   var intro = document.createElement('div');
-  intro.innerHTML = '<div class="demo-poem fadein">街に出て、景色を撮り合う。<br>審査員はAI。文脈まで読む、静かな審判。</div>' +
+  intro.innerHTML = '<div class="demo-poem fadein">街に出て、景色を撮り合う。<br>審査員はAI。建築と都市の思想まで読む、静かな審判。</div>' +
     '<div class="card demo-steps">' +
     '<div class="demo-step"><span class="no">一</span><span class="tx"><b>街に出る</b><span>それぞれの街へ。制限時間の中で歩く。</span></span></div>' +
     '<div class="demo-step"><span class="no">二</span><span class="tx"><b>五枚、撮る</b><span>心に触れた景色を、五枚だけ選ぶ。</span></span></div>' +
