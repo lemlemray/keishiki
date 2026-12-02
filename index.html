@@ -1,0 +1,1009 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>景色戦争 ― 街を撮り、AI審査員が裁く</title>
+<style>
+  :root{
+    --bg:#101014; --panel:#1a1a21; --panel2:#23232c; --line:#34343f;
+    --ink:#f2efe9; --sub:#a7a3b8; --acc:#e2483d; --gold:#d9a441; --teal:#3fa7a0;
+    --good:#57b368; --bad:#e2483d;
+  }
+  *{box-sizing:border-box; -webkit-tap-highlight-color:transparent;}
+  html,body{margin:0; padding:0; background:var(--bg); color:var(--ink);
+    font-family:"Hiragino Mincho ProN","Yu Mincho",serif;}
+  .sans{font-family:"Hiragino Sans","Yu Gothic",sans-serif;}
+  #app{max-width:560px; margin:0 auto; padding:18px 16px 48px;}
+  .scr{display:none;} .scr.on{display:block;}
+  h1.title{font-size:44px; letter-spacing:.14em; text-align:center; margin:26px 0 4px; font-weight:600;}
+  .subtitle{text-align:center; color:var(--sub); font-size:13px; letter-spacing:.18em; margin-bottom:8px;}
+  .rulebox{background:var(--panel); border:1px solid var(--line); border-radius:12px;
+    padding:14px 16px; font-size:13.5px; line-height:1.9; color:#d8d4e6; margin:16px 0;}
+  .rulebox b{color:var(--gold);}
+  label.flabel{display:block; font-size:12px; color:var(--sub); letter-spacing:.12em; margin:14px 0 6px;}
+  input[type=text]{width:100%; background:var(--panel2); border:1px solid var(--line); color:var(--ink);
+    border-radius:10px; padding:13px 14px; font-size:17px; font-family:inherit;}
+  input.code{font-size:26px; text-align:center; letter-spacing:.5em; text-transform:uppercase;}
+  button{display:block; width:100%; border:none; border-radius:12px; padding:15px;
+    font-size:17px; font-family:inherit; cursor:pointer; margin-top:12px; letter-spacing:.08em;}
+  button.primary{background:var(--acc); color:#fff;}
+  button.ghost{background:var(--panel2); color:var(--ink); border:1px solid var(--line);}
+  button.gold{background:var(--gold); color:#191408;}
+  button:disabled{opacity:.38; cursor:default;}
+  .row2{display:flex; gap:10px;} .row2>*{flex:1;}
+  .center{text-align:center;} .muted{color:var(--sub); font-size:13px;}
+  .bigcode{font-size:44px; letter-spacing:.4em; text-align:center; color:var(--gold);
+    font-family:"Hiragino Sans",sans-serif; font-weight:700; margin:8px 0 2px; text-indent:.4em;}
+  .pill{display:inline-block; background:var(--panel2); border:1px solid var(--line); border-radius:999px;
+    padding:5px 13px; font-size:13px; margin:3px 2px;}
+  .pill.me{border-color:var(--gold); color:var(--gold);}
+  .chips{display:flex; flex-wrap:wrap; gap:8px; margin:6px 0 2px;}
+  .chip{background:var(--panel2); border:1px solid var(--line); color:var(--ink); border-radius:999px;
+    padding:9px 16px; font-size:15px; cursor:pointer; width:auto; margin:0;}
+  .chip.sel{background:var(--acc); border-color:var(--acc); color:#fff;}
+  .timer{font-size:40px; text-align:center; font-family:"Hiragino Sans",sans-serif; font-weight:700;
+    letter-spacing:.06em; margin:6px 0 2px;}
+  .timer.low{color:var(--acc);}
+  .grid{display:grid; grid-template-columns:1fr 1fr; gap:10px; margin-top:12px;}
+  .ph{position:relative; border-radius:12px; overflow:hidden; background:var(--panel2);
+    border:1px solid var(--line); aspect-ratio:4/3;}
+  .ph img{width:100%; height:100%; object-fit:cover; display:block;}
+  .ph .del{position:absolute; top:6px; right:6px; width:30px; height:30px; border-radius:50%;
+    background:rgba(10,10,14,.72); color:#fff; font-size:16px; line-height:30px; text-align:center;
+    padding:0; margin:0;}
+  .ph .sc{position:absolute; left:0; right:0; bottom:0; padding:16px 10px 7px;
+    background:linear-gradient(transparent, rgba(8,8,12,.88)); font-family:"Hiragino Sans",sans-serif;}
+  .ph .sc .pts{font-size:21px; font-weight:700; color:var(--gold);}
+  .ph .sc .ttl{font-size:11.5px; color:#e8e4f2;}
+  .addph{display:flex; align-items:center; justify-content:center; border:1.5px dashed var(--line);
+    border-radius:12px; aspect-ratio:4/3; color:var(--sub); font-size:15px; cursor:pointer; background:transparent;}
+  .card{background:var(--panel); border:1px solid var(--line); border-radius:14px; padding:14px 15px; margin-top:14px;}
+  .card h3{margin:0 0 8px; font-size:16px; letter-spacing:.06em;}
+  .cmt{font-size:13.5px; line-height:1.85; color:#ddd9ec;}
+  .cats{margin-top:9px;}
+  .catrow{display:flex; align-items:center; gap:8px; font-size:12px; margin:4px 0;
+    font-family:"Hiragino Sans",sans-serif; color:var(--sub);}
+  .catrow .nm{width:34px; flex:none;}
+  .catrow .bar{flex:1; height:7px; background:#2c2c36; border-radius:4px; overflow:hidden;}
+  .catrow .bar i{display:block; height:100%; background:var(--teal);}
+  .catrow .vl{width:38px; text-align:right; flex:none; color:var(--ink);}
+  .vshead{display:flex; gap:10px; margin-top:14px;}
+  .vsbox{flex:1; background:var(--panel); border:1px solid var(--line); border-radius:14px; padding:14px 8px; text-align:center;}
+  .vsbox.win{border-color:var(--gold); box-shadow:0 0 0 1px var(--gold) inset;}
+  .vsbox .who{font-size:13px; color:var(--sub);}
+  .vsbox .avg{font-size:38px; font-weight:700; font-family:"Hiragino Sans",sans-serif; margin:2px 0;}
+  .vsbox.win .avg{color:var(--gold);}
+  .banner{text-align:center; font-size:25px; letter-spacing:.1em; margin:18px 0 2px;}
+  .judge{background:#17130c; border:1px solid #4a3a17; border-radius:14px; padding:14px 16px; margin-top:14px;}
+  .judge .jh{color:var(--gold); font-size:12.5px; letter-spacing:.22em; margin-bottom:6px;}
+  .judge .jt{font-size:14.5px; line-height:1.95;}
+  .revealph{animation:pop .5s ease;}
+  @keyframes pop{from{transform:scale(.92); opacity:0;} to{transform:scale(1); opacity:1;}}
+  .toast{position:fixed; left:50%; transform:translateX(-50%); bottom:26px; background:#26262f;
+    border:1px solid var(--line); color:var(--ink); padding:10px 18px; border-radius:999px;
+    font-size:13.5px; display:none; z-index:60; max-width:88vw; text-align:center;}
+  .blink{animation:bl 1.1s infinite;} @keyframes bl{50%{opacity:.35;}}
+  .secttl{font-size:13px; color:var(--sub); letter-spacing:.16em; margin:20px 0 2px;}
+  .vsbar{display:flex; align-items:center; gap:8px; font-size:12px; margin:5px 0; font-family:"Hiragino Sans",sans-serif;}
+  .vsbar .nm{width:34px; color:var(--sub); flex:none;}
+  .vsbar .half{flex:1; display:flex; align-items:center; gap:6px;}
+  .vsbar .half.r{flex-direction:row-reverse;}
+  .vsbar .tr{flex:1; height:8px; background:#2c2c36; border-radius:4px; overflow:hidden; display:flex;}
+  .vsbar .half.r .tr{justify-content:flex-end;}
+  .vsbar .fl{height:100%; background:var(--acc);}
+  .vsbar .half.r .fl{background:var(--teal);}
+  .vsbar .vl{width:34px; flex:none;}
+  .vsbar .half.r .vl{text-align:right;}
+  /* ===== 演出（豪華版） ===== */
+  body{background:
+    radial-gradient(120% 60% at 50% -10%, #2a2135 0%, transparent 55%),
+    radial-gradient(90% 50% at 85% 110%, #14303a 0%, transparent 55%),
+    var(--bg);}
+  body::after{content:""; position:fixed; inset:0; pointer-events:none; z-index:50; opacity:.5;
+    background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='140' height='140'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.9' numOctaves='2'/%3E%3CfeColorMatrix values='0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0.05 0'/%3E%3C/filter%3E%3Crect width='140' height='140' filter='url(%23n)'/%3E%3C/svg%3E");}
+  #fx{position:fixed; inset:0; width:100%; height:100%; pointer-events:none; z-index:55;}
+  #scr-home > *{animation:fadeUp .7s ease both;}
+  #scr-home > *:nth-child(2){animation-delay:.08s} #scr-home > *:nth-child(3){animation-delay:.16s}
+  #scr-home > *:nth-child(4){animation-delay:.24s} #scr-home > *:nth-child(5){animation-delay:.32s}
+  #scr-home > *:nth-child(6){animation-delay:.4s} #scr-home > *:nth-child(7){animation-delay:.48s}
+  #scr-home > *:nth-child(8){animation-delay:.56s} #scr-home > *:nth-child(9){animation-delay:.64s}
+  @keyframes fadeUp{from{opacity:0; transform:translateY(14px);} to{opacity:1; transform:none;}}
+  h1.title{background:linear-gradient(180deg,#fdf6dd 15%,var(--gold) 55%,#9a6d1f 90%);
+    -webkit-background-clip:text; background-clip:text; color:transparent;
+    filter:drop-shadow(0 3px 10px rgba(217,164,65,.25));}
+  button{transition:transform .12s ease, filter .12s ease;}
+  button:not(:disabled):active{transform:scale(.97); filter:brightness(1.15);}
+  .timer.low{animation:tpulse 1s infinite;}
+  @keyframes tpulse{50%{transform:scale(1.06);}}
+  .scanwrap{position:relative; overflow:hidden; border-radius:10px;}
+  .scanwrap img{width:100%; display:block;}
+  .scanbar{position:absolute; left:0; right:0; top:-12%; height:12%; pointer-events:none;
+    background:linear-gradient(180deg, transparent, rgba(120,240,225,.35) 55%, rgba(160,255,240,.85));
+    box-shadow:0 0 22px rgba(120,240,225,.55); animation:scanY .95s ease-in-out both;}
+  @keyframes scanY{from{top:-12%;} to{top:104%;}}
+  .stamp{position:absolute; top:10px; left:10px; z-index:3; pointer-events:none;
+    border:3px solid var(--acc); color:var(--acc); border-radius:8px; padding:2px 10px 4px;
+    font-family:"Hiragino Sans",sans-serif; font-weight:800; font-size:26px; letter-spacing:.02em;
+    background:rgba(16,10,10,.45); opacity:0; transform:scale(2.4) rotate(-14deg);}
+  .judged .stamp{animation:stampIn .38s cubic-bezier(.2,2.4,.4,1) both;}
+  @keyframes stampIn{to{opacity:1; transform:scale(1) rotate(-8deg);}}
+  .card .cats .bar i{transition:width .8s ease .1s;}
+  .fadein{animation:fadeUp .6s ease both;}
+  .vsbox.win{animation:glowPulse 1.6s ease-in-out infinite;}
+  @keyframes glowPulse{0%,100%{box-shadow:0 0 0 1px var(--gold) inset, 0 0 12px rgba(217,164,65,.25);}
+    50%{box-shadow:0 0 0 1px var(--gold) inset, 0 0 30px rgba(217,164,65,.55);}}
+  .banner{text-shadow:0 2px 18px rgba(217,164,65,.35);}
+</style>
+</head>
+<body>
+<canvas id="fx"></canvas>
+<div id="app">
+
+  <!-- HOME -->
+  <section id="scr-home" class="scr on">
+    <h1 class="title">景色戦争</h1>
+    <div class="subtitle">街にくりだし、撮って、AI審査員が裁く</div>
+    <div class="rulebox">
+      二人それぞれ<b>街へ出て</b>、景色を撮る。制限時間内に決められた枚数を提出すると、
+      <b>AI審査員</b>が一枚ずつ採点する。勝敗は、写真の<b>平均点</b>で決まる。<br>
+      いい景色は、歩いた先にしかない。
+    </div>
+    <label class="flabel">あなたの名前</label>
+    <input type="text" id="inp-name" maxlength="12" placeholder="名前">
+    <button class="primary" id="btn-create">部屋を作る</button>
+    <label class="flabel">部屋コードで入る</label>
+    <input type="text" class="code" id="inp-code" maxlength="5" placeholder="ABCDE">
+    <button class="ghost" id="btn-join">部屋に入る</button>
+    <button class="ghost" id="btn-solo">審査だけ試す（ひとり）</button>
+    <p class="muted center" style="margin-top:18px;">部屋を作った人がコードを伝え、もう一人が入力すると対戦できます。</p>
+  </section>
+
+  <!-- LOBBY -->
+  <section id="scr-lobby" class="scr">
+    <div class="secttl center">部屋コード</div>
+    <div class="bigcode" id="lob-code">-----</div>
+    <p class="center muted">このコードを相手に伝えてください</p>
+    <div class="center" id="lob-players" style="margin-top:10px;"></div>
+    <div id="lob-host-set">
+      <div class="secttl">出す写真</div>
+      <p style="margin:4px 0 0;"><span class="pill">5枚</span><span class="muted">平均点で勝敗が決まります</span></p>
+      <div class="secttl">制限時間</div>
+      <div class="chips" id="chips-mins">
+        <button class="chip" data-m="15">15分</button>
+        <button class="chip sel" data-m="30">30分</button>
+        <button class="chip" data-m="45">45分</button>
+        <button class="chip" data-m="60">60分</button>
+      </div>
+      <button class="primary" id="btn-start" disabled>相手を待っています</button>
+    </div>
+    <p class="center muted blink" id="lob-wait" style="display:none;">ホストの開始を待っています…</p>
+    <button class="ghost" id="btn-leave1">やめる</button>
+  </section>
+
+  <!-- PLAY -->
+  <section id="scr-play" class="scr">
+    <div class="timer" id="play-timer">30:00</div>
+    <p class="center muted" id="play-info">街へ出て、景色を撮ってください</p>
+    <div class="center" id="play-progress"></div>
+    <div class="grid" id="play-grid"></div>
+    <label class="addph" id="play-add" style="margin-top:10px; aspect-ratio:auto; padding:20px 0;">
+      ＋ 写真を撮る／選ぶ
+      <input type="file" id="inp-file" accept="image/*" multiple style="display:none;">
+    </label>
+    <button class="primary" id="btn-submit" disabled>提出する</button>
+    <button class="ghost" id="btn-leave2">部屋を出る</button>
+  </section>
+
+  <!-- WAIT -->
+  <section id="scr-wait" class="scr">
+    <h2 class="center" style="letter-spacing:.1em;">提出済み</h2>
+    <p class="center muted blink">相手の提出を待っています…</p>
+    <div class="grid" id="wait-grid"></div>
+    <button class="ghost" id="btn-leave3">部屋を出る</button>
+  </section>
+
+  <!-- RESULT -->
+  <section id="scr-result" class="scr">
+    <div class="banner" id="res-banner">判定中…</div>
+    <p class="center muted" id="res-sub"></p>
+    <div class="vshead" id="res-vs"></div>
+    <div id="res-reveal"></div>
+    <div id="res-detail" style="display:none;">
+      <div class="secttl">審査員総評</div>
+      <div class="judge"><div class="jh">AI審査員</div><div class="jt" id="res-judge"></div></div>
+      <div class="secttl">部門別の平均</div>
+      <div class="card" id="res-cats" style="margin-top:6px;"></div>
+      <div class="secttl">あなたの写真</div>
+      <div class="grid" id="res-grid-me"></div>
+      <div class="secttl">相手の写真</div>
+      <div class="grid" id="res-grid-opp"></div>
+      <p class="center muted" id="res-tally" style="margin-top:16px;"></p>
+      <button class="primary" id="btn-next" style="display:none;">次の勝負へ</button>
+      <button class="ghost" id="btn-home1">ホームへ</button>
+    </div>
+  </section>
+
+  <!-- SOLO -->
+  <section id="scr-solo" class="scr">
+    <h2 class="center" style="letter-spacing:.1em;">審査だけ試す</h2>
+    <p class="center muted">写真を選ぶと、AI審査員がその場で採点します（最大5枚）</p>
+    <div class="grid" id="solo-grid"></div>
+    <label class="addph" style="margin-top:10px; aspect-ratio:auto; padding:20px 0;">
+      ＋ 写真を選ぶ
+      <input type="file" id="inp-file-solo" accept="image/*" multiple style="display:none;">
+    </label>
+    <div id="solo-result"></div>
+    <button class="ghost" id="btn-home2">ホームへ</button>
+  </section>
+
+</div>
+<div class="toast" id="toast"></div>
+<input type="file" id="inp-file-dummy" style="display:none;">
+
+<script src="https://unpkg.com/mqtt@5.10.1/dist/mqtt.min.js"></script>
+<script>
+if (typeof mqtt === 'undefined') {
+  document.write('<script src="https://cdn.jsdelivr.net/npm/mqtt@5.10.1/dist/mqtt.min.js"><\/script>');
+}
+</script>
+<script>
+'use strict';
+/* ============ 基本 ============ */
+var $ = function(id){ return document.getElementById(id); };
+function show(id){
+  var scrs = document.querySelectorAll('.scr');
+  for (var i=0;i<scrs.length;i++) scrs[i].classList.remove('on');
+  $(id).classList.add('on');
+  window.scrollTo(0,0);
+}
+var toastTimer = null;
+function toast(msg, ms){
+  var t = $('toast'); t.textContent = msg; t.style.display = 'block';
+  clearTimeout(toastTimer);
+  toastTimer = setTimeout(function(){ t.style.display = 'none'; }, ms || 2600);
+}
+function esc(s){ return String(s==null?'':s).replace(/[&<>"']/g, function(c){
+  return {'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]; }); }
+function clamp(v,a,b){ return Math.max(a, Math.min(b, v)); }
+function r1(v){ return Math.round(v*10)/10; }
+
+/* ============ 対戦の状態 ============ */
+var PHOTO_N = 5;                 /* 出す写真は5枚で固定 */
+var TOPIC_PREFIX = 'shimazu/keishiki/v1/';
+var S = {
+  name: localStorage.getItem('ks_name') || '',
+  role: null,            /* 'host' | 'guest' */
+  code: null,
+  client: null,
+  oppName: null,
+  started: false,
+  mins: 30,
+  startTs: 0,
+  myPhotos: [],          /* {data, score, cats, title, comment} */
+  oppPhotos: [],
+  oppProgress: 0,
+  mySubmitted: false,
+  oppSubmitted: false,
+  oppCount: 0,
+  resultShown: false,
+  wins: { me: 0, opp: 0 },
+  timerInt: null,
+  pingInt: null,
+  soloPhotos: []
+};
+$('inp-name').value = S.name;
+
+function myKey(){ return S.role === 'host' ? 'host' : 'guest'; }
+function oppKey(){ return S.role === 'host' ? 'guest' : 'host'; }
+
+function genCode(){
+  var chars = 'ABCDEFGHJKMNPQRSTUVWXYZ23456789', s = '';
+  for (var i=0;i<5;i++) s += chars[Math.floor(Math.random()*chars.length)];
+  return s;
+}
+function topic(){ return TOPIC_PREFIX + S.code; }
+function send(obj){
+  if (S.client && S.code) S.client.publish(topic(), JSON.stringify(obj));
+}
+function sendRetained(obj){
+  if (S.client && S.code) S.client.publish(topic(), JSON.stringify(obj), {retain:true});
+}
+function clearRetained(){
+  if (S.client && S.code) S.client.publish(topic(), '', {retain:true});
+}
+
+function connect(code, asHost){
+  S.code = code; S.role = asHost ? 'host' : 'guest';
+  S.started = false; S.mySubmitted = false; S.oppSubmitted = false;
+  S.resultShown = false; S.myPhotos = []; S.oppPhotos = []; S.oppProgress = 0;
+  var cid = 'ks-' + Math.random().toString(36).slice(2,10);
+  S.client = mqtt.connect('wss://broker.emqx.io:8084/mqtt', {clientId: cid, reconnectPeriod: 3000});
+  S.client.on('connect', function(){
+    S.client.subscribe(topic());
+    if (asHost) sendRetained({t:'lobby', name:S.name});
+    else send({t:'join', name:S.name});
+    clearInterval(S.pingInt);
+    S.pingInt = setInterval(function(){ send({t:'ping', name:S.name, role:S.role}); }, 6000);
+  });
+  S.client.on('message', function(tp, payload){
+    var msg; try { msg = JSON.parse(payload.toString()); } catch(e){ return; }
+    if (!msg || !msg.t) return;
+    onMsg(msg);
+  });
+  S.client.on('error', function(){ toast('接続で問題が起きました'); });
+}
+
+function onMsg(m){
+  if (m.t === 'lobby'){
+    if (S.role === 'guest' && !S.oppName){ S.oppName = m.name; renderLobby(); }
+    if (S.role === 'guest') send({t:'join', name:S.name});
+    return;
+  }
+  if (m.t === 'join'){
+    if (S.role === 'host' && !S.oppName){ S.oppName = m.name; renderLobby(); toast(m.name + 'さんが入りました'); }
+    if (S.role === 'host') send({t:'hostinfo', name:S.name});
+    return;
+  }
+  if (m.t === 'hostinfo'){
+    if (S.role === 'guest'){ S.oppName = m.name; renderLobby(); }
+    return;
+  }
+  if (m.t === 'ping'){
+    if (m.role !== S.role && !S.oppName){ S.oppName = m.name; renderLobby(); }
+    return;
+  }
+  if (m.t === 'start'){
+    if (S.started) return;
+    beginMatch(m.mins, m.ts);
+    return;
+  }
+  if (m.t === 'progress'){
+    if (m.from !== myKey()){ S.oppProgress = m.count; renderProgress(); }
+    return;
+  }
+  if (m.t === 'photo'){
+    if (m.from !== myKey()){
+      S.oppPhotos[m.idx] = m.photo;
+      if (S.mySubmitted && !S.resultShown) checkBothSubmitted();
+    }
+    return;
+  }
+  if (m.t === 'submitted'){
+    if (m.from !== myKey()){
+      S.oppSubmitted = true;
+      S.oppCount = m.count || 0;
+      if (S.mySubmitted) checkBothSubmitted();
+      else toast('相手が提出しました。あなたの提出を待っています');
+    }
+    return;
+  }
+  if (m.t === 'next'){
+    backToLobby();
+    return;
+  }
+  if (m.t === 'bye'){
+    if (m.from !== myKey()){
+      toast('相手が部屋を出ました');
+      S.oppName = null; S.oppSubmitted = false; S.oppPhotos = []; S.oppProgress = 0;
+      if (!S.resultShown) backToLobby();
+    }
+    return;
+  }
+}
+
+/* ============ ロビー ============ */
+function renderLobby(){
+  $('lob-code').textContent = S.code || '-----';
+  var html = '';
+  html += '<span class="pill me">' + esc(S.name) + '（あなた）</span>';
+  if (S.oppName) html += '<span class="pill">' + esc(S.oppName) + '</span>';
+  else html += '<span class="pill">相手を待っています…</span>';
+  $('lob-players').innerHTML = html;
+  if (S.role === 'host'){
+    $('lob-host-set').style.display = 'block';
+    $('lob-wait').style.display = 'none';
+    var b = $('btn-start');
+    b.disabled = !S.oppName;
+    b.textContent = S.oppName ? '勝負開始（街へ出る）' : '相手を待っています';
+  } else {
+    $('lob-host-set').style.display = 'none';
+    $('lob-wait').style.display = 'block';
+  }
+}
+
+$('btn-create').onclick = function(){
+  var name = $('inp-name').value.trim();
+  if (!name){ toast('名前を入れてください'); return; }
+  S.name = name; localStorage.setItem('ks_name', name);
+  connect(genCode(), true);
+  show('scr-lobby'); renderLobby();
+};
+$('btn-join').onclick = function(){
+  var name = $('inp-name').value.trim();
+  if (!name){ toast('名前を入れてください'); return; }
+  var code = $('inp-code').value.trim().toUpperCase();
+  if (code.length !== 5){ toast('5文字の部屋コードを入れてください'); return; }
+  S.name = name; localStorage.setItem('ks_name', name);
+  connect(code, false);
+  show('scr-lobby'); renderLobby();
+  setTimeout(function(){
+    if (!S.oppName) toast('そのコードの部屋が見つかりません（ホストが部屋を開いているか確認してください）', 4200);
+  }, 9000);
+};
+var chipGroups = [['chips-mins','m']];
+chipGroups.forEach(function(g){
+  var box = $(g[0]); if (!box) return;
+  box.addEventListener('click', function(e){
+    var b = e.target.closest('.chip'); if (!b) return;
+    var cs = box.querySelectorAll('.chip');
+    for (var i=0;i<cs.length;i++) cs[i].classList.remove('sel');
+    b.classList.add('sel');
+    S.mins = parseInt(b.getAttribute('data-m'), 10);
+  });
+});
+$('btn-start').onclick = function(){
+  if (S.role !== 'host' || !S.oppName) return;
+  var ts = Date.now();
+  send({t:'start', mins:S.mins, ts:ts});
+  beginMatch(S.mins, ts);
+};
+function leaveRoom(){
+  try { send({t:'bye', from:myKey()}); } catch(e){}
+  if (S.role === 'host') clearRetained();
+  clearInterval(S.pingInt); clearInterval(S.timerInt);
+  if (S.client){ try { S.client.end(true); } catch(e){} S.client = null; }
+  S.role = null; S.code = null; S.oppName = null; S.started = false;
+  S.myPhotos = []; S.oppPhotos = []; S.mySubmitted = false; S.oppSubmitted = false; S.resultShown = false;
+  show('scr-home');
+}
+$('btn-leave1').onclick = leaveRoom;
+$('btn-leave2').onclick = leaveRoom;
+$('btn-leave3').onclick = leaveRoom;
+$('btn-home1').onclick = leaveRoom;
+</script>
+
+<script>
+/* ============ 勝負の進行 ============ */
+function beginMatch(mins, ts){
+  S.started = true; S.mins = mins; S.startTs = ts;
+  S.myPhotos = []; S.oppPhotos = []; S.oppProgress = 0; S.oppCount = 0;
+  S.mySubmitted = false; S.oppSubmitted = false; S.resultShown = false;
+  $('play-add').style.display = 'flex';
+  $('play-info').textContent = '街へ出て、景色を撮ってください';
+  show('scr-play');
+  renderPlayGrid(); renderProgress();
+  clearInterval(S.timerInt);
+  S.timerInt = setInterval(tickTimer, 500);
+  tickTimer();
+}
+function tickTimer(){
+  var left = Math.max(0, S.startTs + S.mins*60000 - Date.now());
+  var s = Math.ceil(left/1000);
+  var mm = Math.floor(s/60), ss = s % 60;
+  var el = $('play-timer');
+  el.textContent = mm + ':' + (ss<10?'0':'') + ss;
+  el.classList.toggle('low', left < 60000);
+  if (left <= 0){
+    $('play-info').textContent = '時間です。撮った写真で提出してください';
+    $('play-add').style.display = 'none';
+  }
+}
+function renderProgress(){
+  var html = '<span class="pill me">あなた ' + S.myPhotos.length + ' / ' + PHOTO_N + '枚</span>';
+  html += '<span class="pill">' + esc(S.oppName || '相手') + ' ' + S.oppProgress + ' / ' + PHOTO_N + '枚</span>';
+  $('play-progress').innerHTML = html;
+  $('btn-submit').disabled = S.myPhotos.length === 0;
+  $('btn-submit').textContent = S.myPhotos.length >= PHOTO_N
+    ? '提出する（5枚そろった）' : '提出する（いまの平均で勝負）';
+}
+function renderPlayGrid(){
+  var g = $('play-grid'); g.innerHTML = '';
+  S.myPhotos.forEach(function(p, i){
+    var d = document.createElement('div'); d.className = 'ph';
+    d.innerHTML = '<img src="' + p.data + '"><button class="del" data-i="' + i + '">×</button>' +
+      '<div class="sc"><span class="pts">' + r1(p.score) + '</span> <span class="ttl">' + esc(p.title) + '</span></div>';
+    g.appendChild(d);
+  });
+  g.querySelectorAll('.del').forEach(function(b){
+    b.onclick = function(){
+      S.myPhotos.splice(parseInt(b.getAttribute('data-i'),10), 1);
+      send({t:'progress', from:myKey(), count:S.myPhotos.length});
+      renderPlayGrid(); renderProgress();
+    };
+  });
+}
+
+/* ============ 写真の取り込み ============ */
+function loadImage(src){
+  return new Promise(function(res, rej){
+    var img = new Image();
+    img.onload = function(){ res(img); };
+    img.onerror = rej;
+    img.src = src;
+  });
+}
+function drawTo(img, maxDim){
+  var w = img.naturalWidth || img.width, h = img.naturalHeight || img.height;
+  var scale = Math.min(1, maxDim / Math.max(w, h));
+  var cw = Math.max(1, Math.round(w*scale)), ch = Math.max(1, Math.round(h*scale));
+  var c = document.createElement('canvas'); c.width = cw; c.height = ch;
+  c.getContext('2d').drawImage(img, 0, 0, cw, ch);
+  return c;
+}
+function encodeForSend(img){
+  var sizes = [640, 512, 420], qs = [0.72, 0.62, 0.52], data = null, i, j;
+  for (i=0;i<sizes.length;i++){
+    var c = drawTo(img, sizes[i]);
+    for (j=0;j<qs.length;j++){
+      data = c.toDataURL('image/jpeg', qs[j]);
+      if (data.length < 190000) return data;
+    }
+  }
+  return data;
+}
+function judgeDataURL(dataUrl){
+  return loadImage(dataUrl).then(function(img){
+    var c = drawTo(img, 256);
+    var ctx = c.getContext('2d');
+    var px = ctx.getImageData(0, 0, c.width, c.height);
+    var m = analyzePixels(px.data, c.width, c.height);
+    var verdict = makeVerdict(m);
+    return { score: verdict.score, cats: verdict.cats, title: verdict.title, comment: verdict.comment };
+  });
+}
+function addPhotosFromFiles(files, target){
+  var list = Array.prototype.slice.call(files || []);
+  if (!list.length) return;
+  var room = (target === 'solo' ? 5 : PHOTO_N) - (target === 'solo' ? S.soloPhotos.length : S.myPhotos.length);
+  if (room <= 0){ toast('写真は5枚までです'); return; }
+  list = list.slice(0, room);
+  toast('審査員が採点しています…');
+  var chain = Promise.resolve();
+  list.forEach(function(f){
+    chain = chain.then(function(){
+      return new Promise(function(res){
+        var rd = new FileReader();
+        rd.onload = function(){
+          loadImage(rd.result).then(function(img){
+            var data = encodeForSend(img);
+            judgeDataURL(data).then(function(v){
+              Snd.shutter();
+              var photo = { data:data, score:v.score, cats:v.cats, title:v.title, comment:v.comment };
+              if (target === 'solo'){ S.soloPhotos.push(photo); renderSolo(); }
+              else {
+                S.myPhotos.push(photo);
+                send({t:'progress', from:myKey(), count:S.myPhotos.length});
+                renderPlayGrid(); renderProgress();
+              }
+              res();
+            }).catch(function(){ res(); });
+          }).catch(function(){ res(); });
+        };
+        rd.onerror = function(){ res(); };
+        rd.readAsDataURL(f);
+      });
+    });
+  });
+}
+$('inp-file').addEventListener('change', function(e){
+  addPhotosFromFiles(e.target.files, 'match');
+  e.target.value = '';
+});
+$('inp-file-solo').addEventListener('change', function(e){
+  addPhotosFromFiles(e.target.files, 'solo');
+  e.target.value = '';
+});
+
+/* ============ AI審査員エンジン ============ */
+/* ピクセル配列だけから決定的に採点する。同じ写真なら、どの端末でも同じ点になる。 */
+function analyzePixels(d, w, h){
+  var n = w*h, i, x, y;
+  var lum = new Float32Array(n);
+  var sumL = 0, sumRg = 0, sumYb = 0;
+  var rgArr = new Float32Array(n), ybArr = new Float32Array(n);
+  var hist = new Array(256).fill(0);
+  var hueHist = new Array(12).fill(0);
+  var satSum = 0, hueWeight = new Array(12).fill(0);
+  for (i=0;i<n;i++){
+    var R = d[i*4], G = d[i*4+1], B = d[i*4+2];
+    var L = 0.299*R + 0.587*G + 0.114*B;
+    lum[i] = L; sumL += L; hist[Math.round(L)]++;
+    var rg = R - G, yb = 0.5*(R+G) - B;
+    rgArr[i] = rg; ybArr[i] = yb; sumRg += rg; sumYb += yb;
+    var mx = Math.max(R,G,B), mn = Math.min(R,G,B), df = mx - mn;
+    var sat = mx === 0 ? 0 : df/mx;
+    satSum += sat;
+    if (df > 24 && mx > 40){
+      var hue;
+      if (mx === R) hue = ((G-B)/df) % 6; else if (mx === G) hue = (B-R)/df + 2; else hue = (R-G)/df + 4;
+      hue = hue*60; if (hue < 0) hue += 360;
+      var sec = Math.floor(hue/30) % 12;
+      hueHist[sec]++; hueWeight[sec] += sat;
+    }
+  }
+  var meanL = sumL/n, meanRg = sumRg/n, meanYb = sumYb/n;
+  var varL = 0, varRg = 0, varYb = 0;
+  for (i=0;i<n;i++){
+    varL += (lum[i]-meanL)*(lum[i]-meanL);
+    varRg += (rgArr[i]-meanRg)*(rgArr[i]-meanRg);
+    varYb += (ybArr[i]-meanYb)*(ybArr[i]-meanYb);
+  }
+  var stdL = Math.sqrt(varL/n), stdRg = Math.sqrt(varRg/n), stdYb = Math.sqrt(varYb/n);
+  /* 色彩: Hasler & Süsstrunk の colorfulness */
+  var colorfulness = Math.sqrt(stdRg*stdRg + stdYb*stdYb) + 0.3*Math.sqrt(meanRg*meanRg + meanYb*meanYb);
+  /* 切り捨て率（白飛ばし・黒つぶれ） */
+  var clip = 0;
+  for (i=0;i<n;i++){ if (lum[i] < 6 || lum[i] > 250) clip++; }
+  var clipRate = clip/n;
+  /* 鮮鋭さ: ラプラシアン分散 */
+  var lapMean = 0, lapVals = new Float32Array(n);
+  for (y=1;y<h-1;y++) for (x=1;x<w-1;x++){
+    var idx = y*w + x;
+    var lv = 4*lum[idx] - lum[idx-1] - lum[idx+1] - lum[idx-w] - lum[idx+w];
+    lapVals[idx] = lv; lapMean += lv;
+  }
+  lapMean /= n;
+  var lapVar = 0;
+  for (i=0;i<n;i++) lapVar += (lapVals[i]-lapMean)*(lapVals[i]-lapMean);
+  lapVar /= n;
+  /* 構図: エッジの三分割点への集まり ＋ 左右上下の均衡 */
+  var edge = new Float32Array(n), eSum = 0;
+  for (y=1;y<h-1;y++) for (x=1;x<w-1;x++){
+    var id2 = y*w + x;
+    var gx = -lum[id2-w-1] - 2*lum[id2-1] - lum[id2+w-1] + lum[id2-w+1] + 2*lum[id2+1] + lum[id2+w+1];
+    var gy = -lum[id2-w-1] - 2*lum[id2-w] - lum[id2-w+1] + lum[id2+w-1] + 2*lum[id2+w] + lum[id2+w+1];
+    var e = Math.sqrt(gx*gx + gy*gy);
+    edge[id2] = e; eSum += e;
+  }
+  var pts = [[w/3,h/3],[2*w/3,h/3],[w/3,2*h/3],[2*w/3,2*h/3]];
+  var near = 0, R = Math.max(w,h)*0.30;
+  var half = {l:0, r:0, t:0, b:0};
+  for (y=0;y<h;y++) for (x=0;x<w;x++){
+    var id3 = y*w + x, e2 = edge[id3];
+    if (!e2) continue;
+    var best = 1e18;
+    for (var p=0;p<4;p++){ var dx = x-pts[p][0], dy = y-pts[p][1], dd = dx*dx + dy*dy; if (dd < best) best = dd; }
+    near += e2 * Math.exp(-best/(R*R));
+    if (x < w/2) half.l += e2; else half.r += e2;
+    if (y < h/2) half.t += e2; else half.b += e2;
+  }
+  var thirds = eSum > 0 ? near/eSum : 0;
+  var balLR = eSum > 0 ? 1 - Math.abs(half.l-half.r)/eSum : 0;
+  var balTB = eSum > 0 ? 1 - Math.abs(half.t-half.b)/eSum : 0;
+  /* 情報量: 輝度と色相のエントロピー */
+  var ent = 0;
+  for (i=0;i<256;i++){ if (hist[i]){ var pr = hist[i]/n; ent -= pr*Math.log2(pr); } }
+  var hueTot = 0; for (i=0;i<12;i++) hueTot += hueHist[i];
+  var hueEnt = 0;
+  if (hueTot > 0) for (i=0;i<12;i++){ if (hueHist[i]){ var ph = hueHist[i]/hueTot; hueEnt -= ph*Math.log2(ph); } }
+  /* 主な色相 */
+  var domSec = 0, domW = -1;
+  for (i=0;i<12;i++){ if (hueWeight[i] > domW){ domW = hueWeight[i]; domSec = i; } }
+  return {
+    colorfulness: colorfulness, stdL: stdL, meanL: meanL, clipRate: clipRate,
+    lapVar: lapVar, thirds: thirds, balance: (balLR + balTB)/2,
+    entropy: ent, hueEntropy: hueEnt, edgeDensity: eSum/n,
+    domHue: domSec, satMean: satSum/n, hash: Math.round((meanL*7 + colorfulness*13 + lapVar) % 997)
+  };
+}
+function makeVerdict(m){
+  var sCol = clamp(m.colorfulness * 0.42, 0, 20);
+  var exposure = clamp(1 - Math.abs(m.meanL - 118)/130, 0, 1) * (1 - clamp(m.clipRate*1.6, 0, 0.75));
+  var sLight = clamp(m.stdL * 0.20, 0, 13.5) + exposure * 6.5;
+  var sSharp = clamp(Math.log10(m.lapVar + 1) * 5.2, 0, 20);
+  var sComp = clamp((m.thirds - 0.30) * 26, 0, 12) + clamp(m.balance, 0, 1) * 8;
+  var sInfo = clamp(m.entropy * 1.55, 0, 12) + clamp(m.hueEntropy * 2.3, 0, 8);
+  var cats = { 色彩: r1(sCol), 光影: r1(clamp(sLight,0,20)), 構図: r1(clamp(sComp,0,20)),
+               解像: r1(sSharp), 空気: r1(clamp(sInfo,0,20)) };
+  var score = r1(cats.色彩 + cats.光影 + cats.構図 + cats.解像 + cats.空気);
+  return { score: score, cats: cats, title: makeTitle(m), comment: makeComment(m, cats, score) };
+}
+var HUE_NAMES = ['茜','朱','橙','山吹','若芽','苔','浅葱','群青','藍','藤','桃','薔薇'];
+function makeTitle(m){
+  var color = m.satMean < 0.08 ? '銀鼠' : HUE_NAMES[m.domHue];
+  var time;
+  if (m.meanL < 42) time = '夜';
+  else if (m.meanL < 82) time = (m.domHue <= 3 || m.domHue === 11) ? '夕方' : '朝';
+  else if (m.meanL < 158) time = '昼';
+  else time = '白昼';
+  var place;
+  if (m.edgeDensity > 95) place = '路地のざわめき';
+  else if (m.edgeDensity > 55) place = '通りのざわめき';
+  else if (m.edgeDensity > 28) place = '広場の静けさ';
+  else place = '空の静けさ';
+  return color + 'の' + time + ' ― ' + place;
+}
+function pick(pool, seed){ return pool[Math.abs(seed) % pool.length]; }
+function makeComment(m, cats, score){
+  var keys = Object.keys(cats);
+  var top = keys[0], low = keys[0], i;
+  for (i=0;i<keys.length;i++){
+    if (cats[keys[i]] > cats[top]) top = keys[i];
+    if (cats[keys[i]] < cats[low]) low = keys[i];
+  }
+  var TOPC = {
+    '色彩': ['色が主役だ。街の色を、逃さず掴んでいる。','色の勢いがある。見る者の足を止める色だ。','色が景色を引っ張っている。鮮やかだが、うるさくない。'],
+    '光影': ['光の読みが冴えている。影が、景色に奥行きを与えている。','明暗の差が景色を彫っている。立体感がある。','光と影の境目が美しい。時間を掴んだ一枚だ。'],
+    '構図': ['収まりがいい。見る者の目が、迷わず歩ける。','視線の置き場が決まっている。安定した構図だ。','余白の使い方が効いている。主題が立つ。'],
+    '解像': ['細部まで息づいている。拡大しても崩れない強さだ。','輪郭が立つ。街の肌理まで見える。','解像が景色の信頼感を作っている。'],
+    '空気': ['情報量が豊かだ。隅々まで街が生きている。','画面の隅まで気が配られている。捨て場面がない。','色数が豊かで、街の空気が伝わる。']
+  };
+  var LOWC = {
+    '色彩': '色は大人しめだ。もう一歩、色に踏み込んでもよかった。',
+    '光影': '明暗はやや平板だ。光の強い場所、影の深い場所を探したい。',
+    '構図': '構図はまだ決めきれていない。主題を三分割の交点へ寄せたい。',
+    '解像': '細部は少し甘い。手ブレか、光の不足か。',
+    '空気': '画面の情報は少なめだ。もう一要素、街の気配が欲しい。'
+  };
+  var band;
+  if (score >= 78) band = '文句なしの一枚だ。';
+  else if (score >= 64) band = 'よく撮れている。';
+  else if (score >= 50) band = '悪くない。だが、決め手に欠ける。';
+  else if (score >= 36) band = '街はそこにあった。だが、まだ掴みきれていない。';
+  else band = 'これは景色の前で迷った一枚だ。';
+  return pick(TOPC[top], m.hash) + LOWC[low] + band;
+}
+</script>
+
+<script>
+/* ============ 提出と結果 ============ */
+$('btn-submit').onclick = function(){
+  if (!S.myPhotos.length || S.mySubmitted) return;
+  Snd.unlock();
+  S.mySubmitted = true;
+  clearInterval(S.timerInt);
+  S.myPhotos.forEach(function(p, i){
+    send({t:'photo', from:myKey(), idx:i, photo:p});
+  });
+  send({t:'submitted', from:myKey(), count:S.myPhotos.length});
+  var g = $('wait-grid'); g.innerHTML = '';
+  S.myPhotos.forEach(function(p){
+    var d = document.createElement('div'); d.className = 'ph';
+    d.innerHTML = '<img src="' + p.data + '">';
+    g.appendChild(d);
+  });
+  show('scr-wait');
+  checkBothSubmitted();
+};
+function checkBothSubmitted(){
+  if (!S.mySubmitted || !S.oppSubmitted || S.resultShown) return;
+  if (S.oppPhotos.filter(Boolean).length < S.oppCount) return; /* 写真の到着待ち */
+  S.resultShown = true;
+  showResult();
+}
+function avgOf(photos){
+  if (!photos.length) return 0;
+  var s = 0; photos.forEach(function(p){ s += p.score; });
+  return r1(s / photos.length);
+}
+function catAvg(photos){
+  var keys = ['色彩','光影','構図','解像','空気'], out = {};
+  keys.forEach(function(k){
+    var s = 0; photos.forEach(function(p){ s += (p.cats[k] || 0); });
+    out[k] = photos.length ? r1(s/photos.length) : 0;
+  });
+  return out;
+}
+function countUp(el, target, dur){
+  if (!el) return;
+  if (typeof requestAnimationFrame !== 'function'){ el.textContent = r1(target); return; }
+  var t0 = null;
+  function step(ts){
+    if (!t0) t0 = ts;
+    var k = Math.min(1, (ts - t0)/dur);
+    var e = 1 - Math.pow(1-k, 3);
+    el.textContent = (target * e).toFixed(1);
+    if (k < 1) requestAnimationFrame(step); else el.textContent = r1(target);
+  }
+  requestAnimationFrame(step);
+}
+function photoCard(p, animate){
+  var d = document.createElement('div'); d.className = 'card';
+  var catHtml = '';
+  Object.keys(p.cats).forEach(function(k){
+    catHtml += '<div class="catrow"><span class="nm">' + k + '</span><span class="bar"><i data-w="' +
+      (p.cats[k]*5) + '" style="width:' + (animate ? 0 : p.cats[k]*5) + '%"></i></span><span class="vl">' + r1(p.cats[k]) + '</span></div>';
+  });
+  d.innerHTML = '<div class="scanwrap"><img src="' + p.data + '">' +
+    (animate ? '<div class="scanbar"></div>' : '') +
+    '<div class="stamp">' + r1(p.score) + '点</div></div>' +
+    '<h3 style="margin-top:10px;"><span class="score-num">' + (animate ? '0.0' : r1(p.score)) + '</span>点 ― ' + esc(p.title) + '</h3>' +
+    '<div class="cmt">' + esc(p.comment) + '</div><div class="cats">' + catHtml + '</div>';
+  if (!animate) d.classList.add('judged');
+  d._judgeNow = function(){
+    d.classList.add('judged');
+    d.querySelectorAll('.bar i').forEach(function(b){ b.style.width = b.getAttribute('data-w') + '%'; });
+    countUp(d.querySelector('.score-num'), p.score, 750);
+    Snd.stamp();
+  };
+  return d;
+}
+function showResult(){
+  var me = S.myPhotos, op = S.oppPhotos.filter(Boolean);
+  var myAvg = avgOf(me), opAvg = avgOf(op);
+  var win = myAvg > opAvg ? 'me' : (opAvg > myAvg ? 'opp' : 'draw');
+  if (win === 'me') S.wins.me++; else if (win === 'opp') S.wins.opp++;
+  show('scr-result');
+  $('res-banner').textContent = win === 'draw' ? '引き分け' : (win === 'me' ? 'あなたの勝ち' : '相手の勝ち');
+  $('res-sub').textContent = '勝敗は平均点で決まります';
+  var vs = $('res-vs');
+  vs.innerHTML =
+    '<div class="vsbox' + (win==='me'?' win':'') + '"><div class="who">' + esc(S.name) + '（あなた）・' + me.length + '枚</div><div class="avg">' + myAvg.toFixed(1) + '</div><div class="muted">平均点</div></div>' +
+    '<div class="vsbox' + (win==='opp'?' win':'') + '"><div class="who">' + esc(S.oppName || '相手') + '・' + op.length + '枚</div><div class="avg">' + opAvg.toFixed(1) + '</div><div class="muted">平均点</div></div>';
+  /* 1枚ずつ交互に公開する */
+  var rev = $('res-reveal'); rev.innerHTML = '';
+  $('res-detail').style.display = 'none';
+  var seq = [];
+  for (var i=0;i<Math.max(me.length, op.length);i++){
+    if (me[i]) seq.push({p:me[i], who:S.name + 'の一枚'});
+    if (op[i]) seq.push({p:op[i], who:(S.oppName || '相手') + 'の一枚'});
+  }
+  var step = 0;
+  function nextStep(){
+    if (step >= seq.length){
+      $('res-detail').style.display = 'block';
+      renderDetail(me, op, myAvg, opAvg, win);
+      celebrate();
+      return;
+    }
+    var item = seq[step++];
+    var head = document.createElement('div');
+    head.className = 'secttl fadein'; head.textContent = item.who;
+    rev.appendChild(head);
+    var card = photoCard(item.p, true);
+    rev.appendChild(card);
+    try { card.scrollIntoView({behavior:'smooth', block:'center'}); } catch(e){}
+    setTimeout(function(){ card._judgeNow(); }, 980);
+    setTimeout(nextStep, 2100);
+  }
+  setTimeout(nextStep, 900);
+}
+function renderDetail(me, op, myAvg, opAvg, win){
+  var mc = catAvg(me), oc = catAvg(op);
+  var keys = ['色彩','光影','構図','解像','空気'];
+  var html = '';
+  keys.forEach(function(k){
+    html += '<div class="vsbar"><span class="nm">' + k + '</span>' +
+      '<span class="half"><span class="vl">' + mc[k].toFixed(1) + '</span><span class="tr"><span class="fl" style="width:' + (mc[k]*5) + '%"></span></span></span>' +
+      '<span class="half r"><span class="vl">' + oc[k].toFixed(1) + '</span><span class="tr"><span class="fl" style="width:' + (oc[k]*5) + '%"></span></span></span></div>';
+  });
+  $('res-cats').innerHTML = html;
+  var gm = $('res-grid-me'); gm.innerHTML = '';
+  me.forEach(function(p){
+    var d = document.createElement('div'); d.className = 'ph';
+    d.innerHTML = '<img src="' + p.data + '"><div class="sc"><span class="pts">' + r1(p.score) + '</span> <span class="ttl">' + esc(p.title) + '</span></div>';
+    gm.appendChild(d);
+  });
+  var go = $('res-grid-opp'); go.innerHTML = '';
+  op.forEach(function(p){
+    var d = document.createElement('div'); d.className = 'ph';
+    d.innerHTML = '<img src="' + p.data + '"><div class="sc"><span class="pts">' + r1(p.score) + '</span> <span class="ttl">' + esc(p.title) + '</span></div>';
+    go.appendChild(d);
+  });
+  /* 総評 */
+  var winnerName = win === 'me' ? S.name : (S.oppName || '相手');
+  var wCats = win === 'me' ? mc : oc, lCats = win === 'me' ? oc : mc;
+  var topCat = keys[0], i;
+  for (i=0;i<keys.length;i++) if (wCats[keys[i]] - lCats[keys[i]] > wCats[topCat] - lCats[topCat]) topCat = keys[i];
+  var diff = Math.abs(myAvg - opAvg);
+  var txt;
+  if (win === 'draw'){
+    txt = '平均点が並んだ。街は、どちらにも同じだけの景色を見せたということだ。歩き方を変えて、もう一勝負。';
+  } else if (diff >= 10){
+    txt = winnerName + 'の圧勝だ。決め手は「' + topCat + '」。平均で' + diff.toFixed(1) + '点の差は、偶然ではつかない。負けた側は、歩く速度を落として景色を探し直すといい。';
+  } else if (diff >= 3){
+    txt = winnerName + 'が確かな差で制した。「' + topCat + '」で圧したのが大きい。だが、相手の写真にも光る一枚があった。平均の差は' + diff.toFixed(1) + '点。次は覆せる差だ。';
+  } else {
+    txt = '紙一重だった。平均の差はわずか' + diff.toFixed(1) + '点。「' + topCat + '」のわずかな差が、勝敗を分けた。どちらも街をよく見ている。';
+  }
+  $('res-judge').textContent = txt;
+  $('res-tally').textContent = '通算 ― あなた ' + S.wins.me + '勝 / 相手 ' + S.wins.opp + '勝';
+  var nb = $('btn-next');
+  if (S.role === 'host'){ nb.style.display = 'block'; nb.textContent = '次の勝負へ（条件を決め直す）'; }
+  else { nb.style.display = 'block'; nb.textContent = 'ロビーへ戻る'; }
+}
+$('btn-next').onclick = function(){
+  if (S.role === 'host') send({t:'next'});
+  backToLobby();
+};
+function backToLobby(){
+  S.started = false; S.mySubmitted = false; S.oppSubmitted = false; S.resultShown = false;
+  S.myPhotos = []; S.oppPhotos = []; S.oppProgress = 0;
+  clearInterval(S.timerInt);
+  show('scr-lobby'); renderLobby();
+}
+
+/* ============ ひとり審査 ============ */
+$('btn-solo').onclick = function(){ S.soloPhotos = []; renderSolo(); show('scr-solo'); };
+$('btn-home2').onclick = function(){ show('scr-home'); };
+function renderSolo(){
+  var g = $('solo-grid'); g.innerHTML = '';
+  S.soloPhotos.forEach(function(p, i){
+    var d = document.createElement('div'); d.className = 'ph';
+    d.innerHTML = '<img src="' + p.data + '"><button class="del" data-i="' + i + '">×</button>' +
+      '<div class="sc"><span class="pts">' + r1(p.score) + '</span> <span class="ttl">' + esc(p.title) + '</span></div>';
+    g.appendChild(d);
+  });
+  g.querySelectorAll('.del').forEach(function(b){
+    b.onclick = function(){ S.soloPhotos.splice(parseInt(b.getAttribute('data-i'),10), 1); renderSolo(); };
+  });
+  var box = $('solo-result'); box.innerHTML = '';
+  if (S.soloPhotos.length){
+    var avg = avgOf(S.soloPhotos);
+    var head = document.createElement('div');
+    head.className = 'judge';
+    head.innerHTML = '<div class="jh">AI審査員</div><div class="jt">平均 <b style="font-size:20px;">' +
+      avg.toFixed(1) + '</b> 点（' + S.soloPhotos.length + '枚）。一枚ごとの講評は下にあります。</div>';
+    box.appendChild(head);
+    S.soloPhotos.forEach(function(p){ box.appendChild(photoCard(p)); });
+  }
+}
+
+/* ============ 音と祝祭の演出 ============ */
+var Snd = (function(){
+  var ctx = null;
+  function ac(){
+    try {
+      if (!ctx){ var AC = window.AudioContext || window.webkitAudioContext; if (!AC) return null; ctx = new AC(); }
+      if (ctx.state === 'suspended') ctx.resume();
+      return ctx;
+    } catch(e){ return null; }
+  }
+  function tone(freq, dur, type, gain, when){
+    var c = ac(); if (!c) return;
+    try {
+      var o = c.createOscillator(), g = c.createGain();
+      var t = c.currentTime + (when || 0);
+      o.type = type || 'sine'; o.frequency.value = freq;
+      g.gain.setValueAtTime(0.0001, t);
+      g.gain.exponentialRampToValueAtTime(gain || 0.12, t + 0.012);
+      g.gain.exponentialRampToValueAtTime(0.0001, t + dur);
+      o.connect(g); g.connect(c.destination);
+      o.start(t); o.stop(t + dur + 0.05);
+    } catch(e){}
+  }
+  return {
+    unlock: function(){ ac(); },
+    shutter: function(){ tone(1900, 0.05, 'square', 0.05); tone(900, 0.07, 'square', 0.06, 0.05); },
+    stamp: function(){ tone(150, 0.16, 'sine', 0.22); tone(70, 0.2, 'sine', 0.18, 0.01); },
+    fanfare: function(){ var n = [523.25, 659.25, 783.99, 1046.5]; for (var i=0;i<n.length;i++) tone(n[i], 0.34, 'triangle', 0.12, i*0.11); }
+  };
+})();
+function celebrate(){
+  Snd.fanfare();
+  var cv = $('fx'); if (!cv) return;
+  var ctx = null;
+  try { ctx = cv.getContext('2d'); } catch(e){}
+  if (!ctx || !ctx.fillRect) return;
+  cv.width = window.innerWidth; cv.height = window.innerHeight;
+  var colors = ['#d9a441','#e2483d','#f2efe9','#3fa7a0','#e8b4c8'];
+  var ps = [], i;
+  for (i=0;i<110;i++){
+    ps.push({ x: Math.random()*cv.width, y: -30 - Math.random()*cv.height*0.5,
+      w: 6 + Math.random()*7, h: 9 + Math.random()*9, vy: 1.4 + Math.random()*2.2,
+      ph: Math.random()*6.28, rot: Math.random()*6.28, vr: (Math.random()-0.5)*0.12,
+      col: colors[i % colors.length] });
+  }
+  var t0 = Date.now();
+  (function frame(){
+    var el = Date.now() - t0;
+    ctx.clearRect(0, 0, cv.width, cv.height);
+    ps.forEach(function(p){
+      p.y += p.vy; p.ph += 0.045; p.rot += p.vr;
+      p.x += Math.sin(p.ph) * 1.3;
+      ctx.save(); ctx.translate(p.x, p.y); ctx.rotate(p.rot);
+      ctx.fillStyle = p.col; ctx.globalAlpha = 0.92;
+      ctx.fillRect(-p.w/2, -p.h/2, p.w, p.h * (0.35 + 0.65*Math.abs(Math.sin(p.ph))));
+      ctx.restore();
+    });
+    if (el < 3400) requestAnimationFrame(frame);
+    else ctx.clearRect(0, 0, cv.width, cv.height);
+  })();
+}
+
+/* テスト用ハンドル */
+window.__ks = { S: S, judgeDataURL: judgeDataURL, analyzePixels: analyzePixels, makeVerdict: makeVerdict, addPhoto: function(p){ S.myPhotos.push(p); } };
+</script>
+</body>
+</html>
