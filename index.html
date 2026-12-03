@@ -105,6 +105,34 @@
   .judge .jt{font-size:14.5px; line-height:1.95;}
   .revealph{animation:pop .5s ease;}
   @keyframes pop{from{transform:scale(.92); opacity:0;} to{transform:scale(1); opacity:1;}}
+  #judge-prog{position:fixed; left:50%; transform:translate(-50%, 24px); bottom:18px; z-index:70;
+    width:min(92vw, 430px); background:rgba(8,30,38,.94); border:1px solid var(--gold); border-radius:14px;
+    padding:13px 15px 12px; box-shadow:0 18px 44px rgba(0,0,0,.5); opacity:0; pointer-events:none;
+    transition:opacity .35s ease, transform .35s ease; backdrop-filter:blur(8px); -webkit-backdrop-filter:blur(8px);}
+  #judge-prog.on{opacity:1; transform:translate(-50%, 0); pointer-events:auto;}
+  .jp-head{display:flex; justify-content:space-between; align-items:baseline; margin-bottom:9px;}
+  .jp-title{color:var(--gold); font-size:13.5px; letter-spacing:.18em;}
+  .jp-count{font-size:12.5px; color:var(--sub); font-family:"Hiragino Sans",sans-serif;}
+  .jp-body{display:flex; gap:12px; align-items:flex-start;}
+  .jp-thumb{width:86px; flex:none; aspect-ratio:4/3; background:#0a242c;}
+  .jp-thumb img{width:100%; height:100%; object-fit:cover; display:block;}
+  .jp-scan{animation:jpScanY 1.15s ease-in-out infinite alternate;}
+  @keyframes jpScanY{from{top:-12%;} to{top:100%;}}
+  .jp-main{flex:1; min-width:0;}
+  .jp-step{font-size:12.5px; color:#5f7d74; letter-spacing:.06em; padding:1.5px 0 1.5px 17px; position:relative; transition:color .3s;}
+  .jp-step::before{content:""; position:absolute; left:2px; top:8px; width:7px; height:7px; border-radius:50%;
+    border:1px solid #41655c; background:transparent;}
+  .jp-step.doing{color:var(--gold);}
+  .jp-step.doing::before{background:var(--gold); border-color:var(--gold); animation:tpulse 1s infinite;}
+  .jp-step.done{color:#b9d8cd;}
+  .jp-step.done::before{background:var(--teal); border-color:var(--teal);}
+  .jp-stage{font-size:12px; color:var(--sub); margin-top:5px;}
+  .jp-barwrap{display:flex; align-items:center; gap:10px; margin-top:10px;}
+  .jp-bar{flex:1; height:9px; background:#0f333c; border-radius:5px; overflow:hidden;}
+  .jp-bar i{display:block; height:100%; width:0%; border-radius:5px;
+    background:linear-gradient(90deg, #7fb5a6, var(--gold)); transition:width .35s ease;}
+  .jp-pct{font-family:"Hiragino Sans",sans-serif; font-weight:700; font-size:15px; color:var(--gold); width:46px; text-align:right;}
+  .jp-note{font-size:11.5px; color:var(--sub); margin-top:6px; min-height:0;}
   .toast{position:fixed; left:50%; transform:translateX(-50%); bottom:26px; background:#26262f;
     border:1px solid var(--line); color:var(--ink); padding:10px 18px; border-radius:999px;
     font-size:13.5px; display:none; z-index:60; max-width:88vw; text-align:center;}
@@ -422,6 +450,24 @@
       <div class="row2"><button class="ghost" id="btn-demo-again">もう一度見る</button><button class="ghost" id="btn-demo-home">ホームへ</button></div>
     </div>
   </section>
+<div id="judge-prog" aria-live="polite">
+  <div class="jp-head"><span class="jp-title">AI審査員が読んでいます</span><span class="jp-count" id="jp-count"></span></div>
+  <div class="jp-body">
+    <div class="scanwrap jp-thumb"><img id="jp-img" alt=""><div class="scanbar jp-scan"></div></div>
+    <div class="jp-main">
+      <div id="jp-steps">
+        <div class="jp-step">写真を読み込む</div>
+        <div class="jp-step">色と光を測る</div>
+        <div class="jp-step">写っているものを読む</div>
+        <div class="jp-step">左・中央・右を読む</div>
+        <div class="jp-step">点数と講評を決める</div>
+      </div>
+      <div class="jp-stage" id="jp-stage">準備中…</div>
+    </div>
+  </div>
+  <div class="jp-barwrap"><div class="jp-bar"><i id="jp-fill"></i></div><span class="jp-pct" id="jp-pct">0%</span></div>
+  <div class="jp-note" id="jp-note"></div>
+</div>
 <div class="toast" id="toast"></div>
 <input type="file" id="inp-file-dummy" style="display:none;">
 
@@ -1140,11 +1186,44 @@ function cropDataURL(img, x0, x1){
   c.getContext('2d').drawImage(img, sx, sy, side, side, 0, 0, 256, 256);
   return c.toDataURL('image/jpeg', 0.85);
 }
-function judgeSemantics(dataUrl, m, img){
+
+/* ============ 審査の進み具合 ― いま何をしているかを、目に見える形で ============ */
+var JP_STEPS = ['写真を読み込む', '色と光を測る', '写っているものを読む', '左・中央・右を読む', '点数と講評を決める'];
+var JP = { active: false, total: 0, done: 0, step: 0, note: '' };
+function jpRender(){
+  var el = $('judge-prog'); if (!el) return;
+  el.classList.toggle('on', JP.active);
+  if (!JP.active) return;
+  var frac = JP.total ? (JP.done + JP.step / 5) / JP.total : 0;
+  var pct = Math.min(100, Math.round(frac * 100));
+  $('jp-fill').style.width = pct + '%';
+  $('jp-pct').textContent = pct + '%';
+  $('jp-count').textContent = JP.total > 1 ? (Math.min(JP.done + 1, JP.total) + ' / ' + JP.total + ' 枚目') : '';
+  $('jp-stage').textContent = JP.step >= 5 ? '仕上げています…' : ('いま ― ' + JP_STEPS[JP.step] + '（' + (JP.step + 1) + ' / 5）');
+  $('jp-note').textContent = JP.note || '';
+  var steps = $('jp-steps').children;
+  for (var i = 0; i < steps.length; i++){
+    steps[i].className = 'jp-step' + (i < JP.step ? ' done' : (i === JP.step ? ' doing' : ''));
+  }
+}
+function jpStart(total){ JP.active = true; JP.total = total; JP.done = 0; JP.step = 0; JP.note = ''; jpRender(); }
+function jpPhoto(thumb){ JP.step = 0; var im = $('jp-img'); if (im && thumb) im.src = thumb; jpRender(); }
+function jpStep(n){ if (n > JP.step){ JP.step = Math.min(5, n); jpRender(); } }
+function jpNote(s){ JP.note = s || ''; jpRender(); }
+function jpPhotoDone(){ JP.done++; JP.step = 0; jpRender(); }
+function jpEnd(){ JP.step = 5; JP.note = ''; jpRender(); setTimeout(function(){ JP.active = false; jpRender(); }, 700); }
+function jpTap(p, fn){ p.then(fn, function(){}); return p; }
+function judgeSemantics(dataUrl, m, img, prog){
+  if (prog && clipStatus() === 'loading') jpNote('文脈エンジン（AI）の読み込みを待っています。初回は少し時間がかかります…');
   return waitClip().then(function(st){
-    if (st !== 'ready' || !window.__clip || !window.__clip.classify) return proxySemantics(m);
+    if (st !== 'ready' || !window.__clip || !window.__clip.classify){
+      if (prog){ jpNote(''); prog(3); prog(4); }
+      return proxySemantics(m);
+    }
+    if (prog) jpNote('');
     var classify = window.__clip.classify;
     var calls = [classify(dataUrl, allLabels())];
+    if (prog) jpTap(calls[0], function(){ prog(3); });
     if (img){
       var spans = [[0, 0.45], [0.275, 0.725], [0.55, 1]];
       var subLabels = SUBJECTS.map(function(s){ return s.en; });
@@ -1154,6 +1233,14 @@ function judgeSemantics(dataUrl, m, img){
         } catch (e) { calls.push(Promise.resolve(null)); }
       });
     }
+    if (prog){
+      if (img){
+        var regionDone = 0;
+        for (var ci = 1; ci < calls.length; ci++){
+          jpTap(calls[ci], function(){ regionDone++; if (regionDone >= 3) prog(4); });
+        }
+      } else { prog(4); }
+    }
     return Promise.all(calls).then(function(res){
       var parts = splitCombined(res[0]);
       var inv = buildInventory(parts[0], res.slice(1));
@@ -1161,20 +1248,23 @@ function judgeSemantics(dataUrl, m, img){
     }).catch(function(){ return proxySemantics(m); });
   });
 }
-function judgeDataURL(dataUrl){
+function judgeDataURL(dataUrl, prog){
   return loadImage(dataUrl).then(function(img){
     var c = drawTo(img, 256);
     var ctx = c.getContext('2d');
     var px = ctx.getImageData(0, 0, c.width, c.height);
+    if (prog) prog(1);
     var m = analyzePixels(px.data, c.width, c.height);
     var v = makeVerdict(m);
-    return judgeSemantics(dataUrl, m, img).then(function(sem){
+    if (prog) prog(2);
+    return judgeSemantics(dataUrl, m, img, prog).then(function(sem){
       var cats = { '色彩': v.cats['色彩'], '光影': v.cats['光影'], '構図': v.cats['構図'], '解像': v.cats['解像'],
                    '被写体': sem.cats['被写体'], '建築美': sem.cats['建築美'],
                    '自然': sem.cats['自然'], '文脈': sem.cats['文脈'] };
       var score = r1(v.score + sem.semTotal);
       var title = sem.subjectJa ? (titleHead(m) + ' ― ' + sem.subjectJa) : v.title;
       var comment = buildPoeticCritique(score, cats, m, sem);
+      if (prog) prog(5);
       return { score: score, cats: cats, title: title, comment: comment, tags: sem.tags, semMode: sem.mode, level: scoreLevel(score) };
     });
   });
@@ -1185,7 +1275,7 @@ function addPhotosFromFiles(files, target){
   var room = (target === 'solo' ? 5 : PHOTO_N) - (target === 'solo' ? S.soloPhotos.length : S.myPhotos.length);
   if (room <= 0){ toast('写真は5枚までです'); return; }
   list = list.slice(0, room);
-  toast('審査員が採点しています…');
+  jpStart(list.length);
   var chain = Promise.resolve();
   list.forEach(function(f){
     chain = chain.then(function(){
@@ -1194,7 +1284,8 @@ function addPhotosFromFiles(files, target){
         rd.onload = function(){
           loadImage(rd.result).then(function(img){
             var data = encodeForSend(img);
-            judgeDataURL(data).then(function(v){
+            jpPhoto(data);
+            judgeDataURL(data, function(n){ jpStep(n); }).then(function(v){
               Snd.shutter();
               var photo = { data:data, score:v.score, cats:v.cats, title:v.title, comment:v.comment, tags:v.tags || [], semMode:v.semMode || 'proxy', level:v.level || null };
               if (target === 'solo'){ S.soloPhotos.push(photo); renderSolo(); }
@@ -1203,15 +1294,17 @@ function addPhotosFromFiles(files, target){
                 send({t:'progress', from:myKey(), count:S.myPhotos.length});
                 renderPlayGrid(); renderProgress();
               }
+              jpPhotoDone();
               res();
-            }).catch(function(){ res(); });
-          }).catch(function(){ res(); });
+            }).catch(function(){ jpPhotoDone(); res(); });
+          }).catch(function(){ jpPhotoDone(); res(); });
         };
-        rd.onerror = function(){ res(); };
+        rd.onerror = function(){ jpPhotoDone(); res(); };
         rd.readAsDataURL(f);
       });
     });
   });
+  chain.then(function(){ jpEnd(); });
 }
 $('inp-file').addEventListener('change', function(e){
   addPhotosFromFiles(e.target.files, 'match');
@@ -2096,7 +2189,7 @@ $('btn-demo-join').onclick = function(){ demoRun++; show('scr-home'); $('btn-joi
   setTimeout(finish, 3050);
 })();
 
-window.__ks = { S: S, judgeDataURL: judgeDataURL, analyzePixels: analyzePixels, makeVerdict: makeVerdict, clipSemantics: clipSemantics, proxySemantics: proxySemantics, splitCombined: splitCombined, buildInventory: buildInventory, scoreLevel: scoreLevel, buildPoeticCritique: buildPoeticCritique, addPhoto: function(p){ S.myPhotos.push(p); } };
+window.__ks = { S: S, judgeDataURL: judgeDataURL, analyzePixels: analyzePixels, makeVerdict: makeVerdict, clipSemantics: clipSemantics, proxySemantics: proxySemantics, splitCombined: splitCombined, buildInventory: buildInventory, scoreLevel: scoreLevel, buildPoeticCritique: buildPoeticCritique, jpStart: jpStart, jpStep: jpStep, jpPhoto: jpPhoto, jpPhotoDone: jpPhotoDone, jpEnd: jpEnd, jpState: function(){ return {active: JP.active, total: JP.total, done: JP.done, step: JP.step}; }, addPhoto: function(p){ S.myPhotos.push(p); } };
 </script>
 </body>
 </html>
